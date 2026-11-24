@@ -1,0 +1,22 @@
+Metadata-Version: 2.4
+Name: patch-intel
+Version: 0.1.0
+Summary: Patch-intelligence + pre-auth reachability vuln-triage tool (Zero Day Cloud oriented)
+Requires-Python: >=3.10
+Requires-Dist: tree-sitter>=0.21
+Requires-Dist: tree-sitter-python>=0.21
+Requires-Dist: tree-sitter-go>=0.21
+Requires-Dist: tree-sitter-c>=0.21
+Requires-Dist: tree-sitter-java>=0.21
+Provides-Extra: langs
+Requires-Dist: tree-sitter>=0.21; extra == "langs"
+Requires-Dist: tree-sitter-python>=0.21; extra == "langs"
+Requires-Dist: tree-sitter-go>=0.21; extra == "langs"
+Requires-Dist: tree-sitter-c>=0.21; extra == "langs"
+Requires-Dist: tree-sitter-java>=0.21; extra == "langs"
+Provides-Extra: semgrep
+Requires-Dist: semgrep>=1.100; extra == "semgrep"
+Provides-Extra: harness
+Requires-Dist: httpx>=0.27; extra == "harness"
+Provides-Extra: test
+Requires-Dist: pytest>=8.0; extra == "test"

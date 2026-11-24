@@ -1,0 +1,2 @@
+[console_scripts]
+patch-intel = patchintel.cli:main
