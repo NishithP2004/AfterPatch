@@ -1,0 +1,159 @@
+"""patch-intel CLI.
+
+Subcommands:
+  authmap   - map routes and compute the pre-auth reachable set
+  corpus    - build the CVE/advisory -> fixing-commit -> sink corpus
+  sinks     - dangerous-sink inventory ranked by pre-auth proximity
+  variants  - incomplete-patch / regression / sibling-call-site findings
+  scan      - run the full pipeline and emit report.md + report.json
+"""
+from __future__ import annotations
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+from .config import AuthConfig
+from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod
+
+
+def _ref(root: str) -> str:
+    try:
+        return subprocess.run(["git", "-C", root, "describe", "--tags", "--always"],
+                              capture_output=True, text=True, timeout=30).stdout.strip()
+    except (subprocess.SubprocessError, OSError):
+        return "?"
+
+
+def _auth_cfg(args) -> AuthConfig:
+    cfg = AuthConfig()
+    if getattr(args, "auth_pattern", None):
+        cfg.auth_patterns = list(args.auth_pattern)
+    if getattr(args, "no_autodetect", False):
+        cfg.autodetect = False
+    return cfg
+
+
+def cmd_authmap(args):
+    verdicts, meta = authmap.map_routes(args.repo, _auth_cfg(args),
+                                        extractor_names=args.framework or None)
+    if args.json:
+        print(report_mod.to_json({"meta": meta, "routes": authmap.verdicts_to_dict(verdicts)}))
+        return
+    print(f"routes={meta['total_routes']} pre_auth={meta['pre_auth_routes']} "
+          f"auth_fns={len(meta['auth_enforcing_functions'])} autodetect={meta['autodetected_auth']}")
+    for v in verdicts:
+        if v.pre_auth or args.all:
+            tag = "PRE-AUTH" if v.pre_auth else "authed  "
+            print(f"[{tag}] {v.verb:7} {v.path}  <- {v.file}  deps={v.effective_deps}")
+
+
+def cmd_corpus(args):
+    c = corpus_mod.build(args.repo, max_commits=args.max_commits, use_github=not args.no_github)
+    print(report_mod.to_json(c))
+
+
+def cmd_sinks(args):
+    verdicts, _ = authmap.map_routes(args.repo, _auth_cfg(args), extractor_names=args.framework or None)
+    pre_auth_files = {v.file for v in verdicts if v.pre_auth}
+    hits = sinks_mod.inventory(args.repo, args.subdir)
+    ranked = sinks_mod.rank_by_proximity(hits, pre_auth_files)
+    print(report_mod.to_json(ranked[: args.limit]))
+
+
+def cmd_variants(args):
+    c = corpus_mod.build(args.repo, max_commits=args.max_commits, use_github=not args.no_github)
+    hits = sinks_mod.inventory(args.repo, args.subdir)
+    findings = patchdiff.analyze(args.repo, c, hits)
+    print(report_mod.to_json(findings))
+
+
+def cmd_scan(args):
+    root = args.repo
+    os.makedirs(args.out, exist_ok=True)
+    print("[1/5] auth-boundary map ...", file=sys.stderr)
+    verdicts, authmeta = authmap.map_routes(root, _auth_cfg(args), extractor_names=args.framework or None)
+    pre_auth = [d for d in authmap.verdicts_to_dict(verdicts) if d["pre_auth"]]
+    pre_auth_files = {v.file for v in verdicts if v.pre_auth}
+
+    print("[2/5] corpus (CVE->commit->sink) ...", file=sys.stderr)
+    c = corpus_mod.build(root, max_commits=args.max_commits, use_github=not args.no_github)
+
+    print("[3/5] sink inventory ...", file=sys.stderr)
+    hits = sinks_mod.inventory(root, args.subdir)
+    sink_ranked = sinks_mod.rank_by_proximity(hits, pre_auth_files)
+
+    print("[4/5] incomplete-patch / variant detection ...", file=sys.stderr)
+    variant_findings = patchdiff.analyze(root, c, hits)
+
+    print("[5/5] taint / data-flow ...", file=sys.stderr)
+    engine = taint_mod.get_engine(args.taint, allow_codeql=(args.taint in ("auto", "codeql") and args.enable_codeql))
+    taint_paths = taint_mod.paths_to_dict(engine.analyze(root, pre_auth_files, hits))
+
+    candidates = report_mod.build_candidates(sink_ranked, taint_paths, variant_findings)
+    target = {"repo": c.get("repo"), "root": root, "head": c.get("head"), "ref": _ref(root)}
+    md = report_mod.render_markdown(target, authmeta, candidates, variant_findings,
+                                    engine.name, pre_auth)
+    with open(os.path.join(args.out, "report.md"), "w") as fh:
+        fh.write(md)
+    with open(os.path.join(args.out, "report.json"), "w") as fh:
+        fh.write(report_mod.to_json({
+            "target": target, "auth_meta": authmeta,
+            "pre_auth_routes": pre_auth, "candidates": candidates[: args.limit],
+            "variant_findings": variant_findings, "taint_paths": taint_paths,
+            "corpus": c,
+        }))
+    print(f"\nWrote {args.out}/report.md and {args.out}/report.json", file=sys.stderr)
+    print(f"pre_auth_routes={authmeta['pre_auth_routes']} candidates={len(candidates)} "
+          f"taint_engine={engine.name} taint_paths={len(taint_paths)}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="patch-intel", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def common(sp):
+        sp.add_argument("repo", help="path to the target repo (cloned, at the pinned ref)")
+        sp.add_argument("--framework", action="append", choices=["fastapi", "flask"],
+                        help="force route extractor(s); default = auto-detect")
+        sp.add_argument("--auth-pattern", action="append", help="extra/override auth name regex")
+        sp.add_argument("--no-autodetect", action="store_true", help="disable auth dependency auto-detection")
+
+    sp = sub.add_parser("authmap"); common(sp)
+    sp.add_argument("--json", action="store_true"); sp.add_argument("--all", action="store_true")
+    sp.set_defaults(func=cmd_authmap)
+
+    sp = sub.add_parser("corpus"); common(sp)
+    sp.add_argument("--max-commits", type=int, default=400); sp.add_argument("--no-github", action="store_true")
+    sp.set_defaults(func=cmd_corpus)
+
+    sp = sub.add_parser("sinks"); common(sp)
+    sp.add_argument("--subdir", default=""); sp.add_argument("--limit", type=int, default=100)
+    sp.set_defaults(func=cmd_sinks)
+
+    sp = sub.add_parser("variants"); common(sp)
+    sp.add_argument("--subdir", default=""); sp.add_argument("--max-commits", type=int, default=400)
+    sp.add_argument("--no-github", action="store_true"); sp.set_defaults(func=cmd_variants)
+
+    sp = sub.add_parser("scan"); common(sp)
+    sp.add_argument("--subdir", default="", help="restrict sink scan to a subdir (e.g. the server package)")
+    sp.add_argument("--out", default="pintel-out")
+    sp.add_argument("--max-commits", type=int, default=400)
+    sp.add_argument("--no-github", action="store_true")
+    sp.add_argument("--taint", default="auto", choices=["auto", "builtin", "codeql", "joern"])
+    sp.add_argument("--enable-codeql", action="store_true",
+                    help="allow the slow CodeQL DB build (minutes); off by default")
+    sp.add_argument("--limit", type=int, default=200)
+    sp.set_defaults(func=cmd_scan)
+    return p
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
