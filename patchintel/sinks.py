@@ -30,7 +30,8 @@ LANG_SINK_PATTERNS: dict[str, dict[str, tuple[str, int, str]]] = {
     "c": {
         "os_command":   (r"\b(system|popen|execl|execle|execlp|execv|execve|execvp|posix_spawn)\s*\(", 100, "CWE-78"),
         "mem_unsafe":   (r"\b(strcpy|strcat|sprintf|vsprintf|gets|stpcpy)\s*\(", 90, "CWE-787"),
-        "mem_copy":     (r"\b(memcpy|memmove|alloca|bcopy)\s*\(", 70, "CWE-787"),
+        "mem_copy":     (r"\b(memcpy|memmove|alloca|bcopy|ngx_memcpy|ngx_cpymem|ngx_copy|apr_cpystrn|g_memmove)\s*\(", 70, "CWE-787"),
+        "custom_fmt":   (r"\b(ngx_sprintf|ngx_snprintf|ngx_vslprintf|apr_snprintf|evbuffer_add_printf)\s*\(", 55, "CWE-134"),
         "format_str":   (r"\b(printf|fprintf|snprintf|syslog)\s*\([^,)]*\)", 55, "CWE-134"),
         "int_scan":     (r"\b(scanf|sscanf|fscanf)\s*\(", 45, "CWE-20"),
         "unsafe_free":  (r"\b(free|realloc)\s*\(", 25, "CWE-416"),

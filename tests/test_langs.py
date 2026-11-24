@@ -76,3 +76,21 @@ def test_detect_languages():
         _write(tmp, "a.go", GO); _write(tmp, "b.c", C); _write(tmp, "C.java", JAVA)
         counts = detect_languages(tmp)
         assert counts.get("go") and counts.get("c") and counts.get("java")
+
+
+SIG_C = '''#include <signal.h>
+#include <syslog.h>
+static void bad_handler(int sig){ syslog(LOG_ERR, "x"); _exit(1); }
+static void setup(void){ signal(SIGALRM, bad_handler); }
+int main(){ setup(); return 0; }
+'''
+
+
+@pytest.mark.skipif(not ts.available("c"), reason="tree-sitter c grammar not installed")
+def test_sigsafety():
+    from patchintel import sigsafety
+    with tempfile.TemporaryDirectory() as tmp:
+        _write(tmp, "d.c", SIG_C)
+        f = sigsafety.analyze(tmp)
+        assert any(x["handler"] == "bad_handler" and x["unsafe_fn"] == "syslog"
+                   and x["remote_timed"] for x in f)

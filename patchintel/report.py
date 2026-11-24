@@ -71,7 +71,8 @@ def _signals(s, tpaths, vfinds):
 
 def render_markdown(target: dict, authmeta: dict, candidates: list[dict],
                     variant_findings: list[dict], taint_engine: str,
-                    pre_auth_sample: list[dict], dep_result: dict | None = None) -> str:
+                    pre_auth_sample: list[dict], dep_result: dict | None = None,
+                    sig_findings: list[dict] | None = None) -> str:
     L = []
     L.append(f"# patch-intel report — {target.get('repo') or target.get('root')}")
     L.append("")
@@ -106,6 +107,16 @@ def render_markdown(target: dict, authmeta: dict, candidates: list[dict],
     for v in _top([v for v in variant_findings if v["kind"] == "regression"], 10):
         L.append(f"- **regression?** {v['sink_type']} @ `{v['file']}:{v['lineno']}` (fix {v['related_fix']}) — {v['rationale']}")
     L.append("")
+    if sig_findings:
+        L.append("## Signal-handler async-safety (C) — regreSSHion / CVE-2006-5051 class")
+        L.append("")
+        L.append("| # | score | signal | handler | unsafe call | remote-timed | path |")
+        L.append("|---|------|--------|---------|-------------|--------------|------|")
+        for i, f in enumerate(_top(sig_findings, 15), 1):
+            L.append(f"| {i} | {f['score']} | {f['signal']} | `{f['handler']}` | "
+                     f"`{f['unsafe_fn']}` | {'yes' if f['remote_timed'] else 'no'} | "
+                     f"`{f['call_path'][:90]}` |")
+        L.append("")
     if dep_result:
         L.append(render_deps_section(dep_result))
     L.append("## Dynamic-validation harness (design)")

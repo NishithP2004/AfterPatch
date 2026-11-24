@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 from .config import AuthConfig
-from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod
+from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod
 from .langs import detect_languages
 
 
@@ -94,6 +94,10 @@ def cmd_scan(args):
     frontier = set(pre_auth_files) | set(ls.get("entrypoint_files", []))
     hits = sinks_mod.inventory(root, args.subdir, langs=scan_langs or ["python"])
     sink_ranked = sinks_mod.rank_by_proximity(hits, frontier)
+    sig_findings = []
+    if "c" in scan_langs and not args.no_sigsafety:
+        print("[3b/6] signal-handler async-safety (C) ...", file=sys.stderr)
+        sig_findings = sigsafety_mod.analyze(root)
 
     print("[4/6] incomplete-patch / variant detection ...", file=sys.stderr)
     variant_findings = patchdiff.analyze(root, c, hits)
@@ -110,7 +114,7 @@ def cmd_scan(args):
     candidates = report_mod.build_candidates(sink_ranked, taint_paths, variant_findings, dep_result)
     target = {"repo": c.get("repo"), "root": root, "head": c.get("head"), "ref": _ref(root)}
     md = report_mod.render_markdown(target, authmeta, candidates, variant_findings,
-                                    engine.name, pre_auth, dep_result)
+                                    engine.name, pre_auth, dep_result, sig_findings)
     with open(os.path.join(args.out, "report.md"), "w") as fh:
         fh.write(md)
     with open(os.path.join(args.out, "report.json"), "w") as fh:
@@ -120,6 +124,7 @@ def cmd_scan(args):
             "variant_findings": variant_findings, "taint_paths": taint_paths,
             "dependencies": dep_result,
             "languages": ls,
+            "signal_safety": sig_findings[:50],
             "corpus": c,
         }))
     print(f"\nWrote {args.out}/report.md and {args.out}/report.json", file=sys.stderr)
@@ -130,6 +135,11 @@ def cmd_scan(args):
 def cmd_langscan(args):
     r = langscan_mod.analyze(args.repo, only=args.lang or None)
     print(report_mod.to_json(r))
+
+
+def cmd_sigsafety(args):
+    findings = sigsafety_mod.analyze(args.repo)
+    print(report_mod.to_json(findings[: args.limit]))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -160,6 +170,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--subdir", default=""); sp.add_argument("--max-commits", type=int, default=400)
     sp.add_argument("--no-github", action="store_true"); sp.set_defaults(func=cmd_variants)
 
+    sp = sub.add_parser("sigsafety")
+    sp.add_argument("repo", help="path to the target repo (C)")
+    sp.add_argument("--limit", type=int, default=50)
+    sp.set_defaults(func=cmd_sigsafety)
+
     sp = sub.add_parser("langscan")
     sp.add_argument("repo", help="path to the target repo")
     sp.add_argument("--lang", action="append", choices=["python", "go", "c", "java"],
@@ -180,6 +195,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="allow the slow CodeQL DB build (minutes); off by default")
     sp.add_argument("--limit", type=int, default=200)
     sp.add_argument("--no-deps", action="store_true", help="skip dependency/supply-chain stage")
+    sp.add_argument("--no-sigsafety", action="store_true", help="skip C signal-handler safety analysis")
     sp.add_argument("--no-osv", action="store_true", help="dependency stage: skip OSV network lookup")
     sp.set_defaults(func=cmd_scan)
     return p
