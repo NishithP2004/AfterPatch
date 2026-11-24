@@ -1,0 +1,13 @@
+# Core (modules 1-4 + builtin taint) need ONLY the Python stdlib + ripgrep on PATH.
+# The entries below are OPTIONAL enhancements.
+
+# Optional: offline Semgrep sink scanning (vendored ruleset in patchintel/rules/)
+semgrep>=1.100 ; python_version >= "3.9"
+
+# Optional: dynamic-validation harness (local-only) HTTP client
+httpx>=0.27
+
+# Taint engines are external tools, not pip packages:
+#   CodeQL : download the bundle, set CODEQL_BIN or drop it in ./.tools/codeql/codeql
+#            https://github.com/github/codeql-action/releases/latest/download/codeql-bundle-linux64.tar.gz
+#   Joern  : https://docs.joern.io/installation/  (curl -L https://github.com/joernio/joern/releases/latest/download/joern-install.sh | bash)

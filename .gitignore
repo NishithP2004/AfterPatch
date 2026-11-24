@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+# CodeQL bundle (~700MB) and other large external tools
+.tools/
+# generated scan output
+pintel-out/
+*.sarif
+.DS_Store

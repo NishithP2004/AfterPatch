@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "patch-intel"
+version = "0.1.0"
+description = "Patch-intelligence + pre-auth reachability vuln-triage tool (Zero Day Cloud oriented)"
+requires-python = ">=3.10"
+dependencies = []          # core needs only stdlib + ripgrep on PATH
+
+[project.optional-dependencies]
+semgrep = ["semgrep>=1.100"]
+harness = ["httpx>=0.27"]
+
+[project.scripts]
+patch-intel = "patchintel.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["patchintel*"]
+
+[tool.setuptools.package-data]
+patchintel = ["rules/*.yml"]
