@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 from .config import AuthConfig
-from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod
+from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod
 
 
 def _ref(root: str) -> str:
@@ -69,32 +69,42 @@ def cmd_variants(args):
     print(report_mod.to_json(findings))
 
 
+def cmd_deps(args):
+    r = deps_mod.analyze(args.repo, use_osv=not args.no_osv)
+    print(report_mod.to_json(r))
+
+
 def cmd_scan(args):
     root = args.repo
     os.makedirs(args.out, exist_ok=True)
-    print("[1/5] auth-boundary map ...", file=sys.stderr)
+    print("[1/6] auth-boundary map ...", file=sys.stderr)
     verdicts, authmeta = authmap.map_routes(root, _auth_cfg(args), extractor_names=args.framework or None)
     pre_auth = [d for d in authmap.verdicts_to_dict(verdicts) if d["pre_auth"]]
     pre_auth_files = {v.file for v in verdicts if v.pre_auth}
 
-    print("[2/5] corpus (CVE->commit->sink) ...", file=sys.stderr)
+    print("[2/6] corpus (CVE->commit->sink) ...", file=sys.stderr)
     c = corpus_mod.build(root, max_commits=args.max_commits, use_github=not args.no_github)
 
-    print("[3/5] sink inventory ...", file=sys.stderr)
+    print("[3/6] sink inventory ...", file=sys.stderr)
     hits = sinks_mod.inventory(root, args.subdir)
     sink_ranked = sinks_mod.rank_by_proximity(hits, pre_auth_files)
 
-    print("[4/5] incomplete-patch / variant detection ...", file=sys.stderr)
+    print("[4/6] incomplete-patch / variant detection ...", file=sys.stderr)
     variant_findings = patchdiff.analyze(root, c, hits)
 
-    print("[5/5] taint / data-flow ...", file=sys.stderr)
+    print("[5/6] taint / data-flow ...", file=sys.stderr)
     engine = taint_mod.get_engine(args.taint, allow_codeql=(args.taint in ("auto", "codeql") and args.enable_codeql))
     taint_paths = taint_mod.paths_to_dict(engine.analyze(root, pre_auth_files, hits))
 
-    candidates = report_mod.build_candidates(sink_ranked, taint_paths, variant_findings)
+    dep_result = None
+    if not args.no_deps:
+        print("[6/6] dependency / supply-chain analysis ...", file=sys.stderr)
+        dep_result = deps_mod.analyze(root, use_osv=not args.no_osv)
+
+    candidates = report_mod.build_candidates(sink_ranked, taint_paths, variant_findings, dep_result)
     target = {"repo": c.get("repo"), "root": root, "head": c.get("head"), "ref": _ref(root)}
     md = report_mod.render_markdown(target, authmeta, candidates, variant_findings,
-                                    engine.name, pre_auth)
+                                    engine.name, pre_auth, dep_result)
     with open(os.path.join(args.out, "report.md"), "w") as fh:
         fh.write(md)
     with open(os.path.join(args.out, "report.json"), "w") as fh:
@@ -102,6 +112,7 @@ def cmd_scan(args):
             "target": target, "auth_meta": authmeta,
             "pre_auth_routes": pre_auth, "candidates": candidates[: args.limit],
             "variant_findings": variant_findings, "taint_paths": taint_paths,
+            "dependencies": dep_result,
             "corpus": c,
         }))
     print(f"\nWrote {args.out}/report.md and {args.out}/report.json", file=sys.stderr)
@@ -137,6 +148,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--subdir", default=""); sp.add_argument("--max-commits", type=int, default=400)
     sp.add_argument("--no-github", action="store_true"); sp.set_defaults(func=cmd_variants)
 
+    sp = sub.add_parser("deps"); common(sp)
+    sp.add_argument("--no-osv", action="store_true", help="skip OSV network lookup (offline)")
+    sp.set_defaults(func=cmd_deps)
+
     sp = sub.add_parser("scan"); common(sp)
     sp.add_argument("--subdir", default="", help="restrict sink scan to a subdir (e.g. the server package)")
     sp.add_argument("--out", default="pintel-out")
@@ -146,6 +161,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--enable-codeql", action="store_true",
                     help="allow the slow CodeQL DB build (minutes); off by default")
     sp.add_argument("--limit", type=int, default=200)
+    sp.add_argument("--no-deps", action="store_true", help="skip dependency/supply-chain stage")
+    sp.add_argument("--no-osv", action="store_true", help="dependency stage: skip OSV network lookup")
     sp.set_defaults(func=cmd_scan)
     return p
 

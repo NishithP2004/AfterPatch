@@ -19,7 +19,7 @@ def _top(seq, n):
 
 
 def build_candidates(sink_ranked: list[dict], taint_paths: list[dict],
-                     variant_findings: list[dict]) -> list[dict]:
+                     variant_findings: list[dict], dep_result: dict | None = None) -> list[dict]:
     taint_by_loc = {}
     for t in taint_paths:
         taint_by_loc.setdefault((t["file"], t.get("sink_line")), []).append(t)
@@ -44,6 +44,14 @@ def build_candidates(sink_ranked: list[dict], taint_paths: list[dict],
             "variant_of": [v["related_fix"] for v in vfinds if v["kind"] == "sibling_callsite"],
             "signals": _signals(s, tpaths, vfinds),
         })
+    # Supply-chain fusion: a sink INSIDE vendored/bundled dependency code is directly
+    # 'vulnerable code seeping in via a dependency' -> rank it with a supply-chain signal.
+    for h in (dep_result or {}).get("vendored_sink_hits", []):
+        cands.append({
+            **h, "score": h.get("weight", 50) + 80, "in_preauth_file": False,
+            "taint_paths": [], "variant_of": [],
+            "signals": ["SUPPLY-CHAIN(vendored-dep)"] + (["PLUGIN-LOAD"] if h.get("plugin_hint") else []),
+        })
     cands.sort(key=lambda c: c["score"], reverse=True)
     return cands
 
@@ -63,7 +71,7 @@ def _signals(s, tpaths, vfinds):
 
 def render_markdown(target: dict, authmeta: dict, candidates: list[dict],
                     variant_findings: list[dict], taint_engine: str,
-                    pre_auth_sample: list[dict]) -> str:
+                    pre_auth_sample: list[dict], dep_result: dict | None = None) -> str:
     L = []
     L.append(f"# patch-intel report — {target.get('repo') or target.get('root')}")
     L.append("")
@@ -98,8 +106,43 @@ def render_markdown(target: dict, authmeta: dict, candidates: list[dict],
     for v in _top([v for v in variant_findings if v["kind"] == "regression"], 10):
         L.append(f"- **regression?** {v['sink_type']} @ `{v['file']}:{v['lineno']}` (fix {v['related_fix']}) — {v['rationale']}")
     L.append("")
+    if dep_result:
+        L.append(render_deps_section(dep_result))
     L.append("## Dynamic-validation harness (design)")
     L.append(DYNAMIC_HARNESS_DESIGN)
+    return "\n".join(L)
+
+
+def render_deps_section(d: dict) -> str:
+    L = ["## Dependency / supply-chain analysis", ""]
+    L.append(f"- **lockfile:** `{d.get('lockfile_used') or '—'}`  |  declared direct: "
+             f"{d.get('declared_direct')}  |  resolved: {d.get('resolved_total')} "
+             f"(direct {d.get('resolved_direct')}, transitive {d.get('resolved_transitive')})")
+    L.append(f"- **OSV status:** {d.get('osv_status')}  |  vulnerable package findings: "
+             f"**{len(d.get('vulnerable_packages', []))}**")
+    L.append(f"- **unused declared deps:** {len(d.get('unused_declared', []))}  |  "
+             f"**phantom/undeclared imports:** {len(d.get('phantom_imports', []))}")
+    L.append("")
+    sus = d.get("suspicious", [])
+    if sus:
+        L.append("### Suspicious packages (supply-chain smells)")
+        for s in sus[:25]:
+            loc = f" `{s['file']}:{s['lineno']}`" if s.get("file") else ""
+            L.append(f"- **{s['kind']}** [{s['severity']}] `{s['package']}`{loc} — {s['detail'][:140]}")
+        L.append("")
+    vulns = d.get("vulnerable_packages", [])
+    if vulns:
+        L.append("### Vulnerable packages (OSV)")
+        L.append("")
+        L.append("| severity | package | advisory | detail |")
+        L.append("|----------|---------|----------|--------|")
+        for v in vulns[:40]:
+            L.append(f"| {v['severity']} | `{v['package']}` | {v['ref']} | {v['detail'][:80].replace('|','/')} |")
+        L.append("")
+    if d.get("phantom_imports"):
+        L.append("### Phantom / undeclared imports (confusable-import review list)")
+        L.append("`" + "`, `".join(d["phantom_imports"][:40]) + "`")
+        L.append("")
     return "\n".join(L)
 
 

@@ -61,6 +61,28 @@ tests/
 - **builtin-heuristic** (always ships working, zero deps): intraprocedural AST check —
   does a request-derived value reach a dangerous sink's args inside a pre-auth handler?
 
+### Dependency / supply-chain arm (`deps.py`)
+Static & local only — **never installs or runs a target dependency.**
+1. **Tree resolution:** parses declared deps (`requirements*.txt`, `pyproject.toml` incl.
+   optional-deps / dependency-groups / build-system, `setup.cfg`, poetry) and resolves the
+   full transitive tree from lockfiles (`uv.lock`, `poetry.lock`, `Pipfile.lock`), tagging
+   direct vs transitive and the source (registry / git / url / path).
+2. **Import graph:** AST-maps the top-level modules the code actually imports, links them to
+   distributions, and flags **declared-but-unused** deps and **phantom/undeclared imports**
+   (a confusable-import supply-chain smell).
+3. **Known-vuln matching:** queries **OSV** (`api.osv.dev` batch + per-vuln enrichment) for
+   each resolved package@version → CVE/GHSA id, severity, fixed version. Degrades to a
+   documented offline stub (or run `pip-audit`) when there is no network.
+4. **Supply-chain heuristics:** typosquat / confusable names (edit-distance vs a popular-pkg
+   list), install-time code execution (`setup.py` exec/os.system/custom cmdclass),
+   non-PyPI / VCS / URL sources, and the existing **sink scanner run over any vendored/bundled
+   dependency source** present in the tree ("vulnerable code seeping in via a dep").
+5. **Fusion:** a sink inside vendored dependency code becomes a ranked candidate with a
+   `SUPPLY-CHAIN(vendored-dep)` signal, and a dependency section is emitted in report.md/json.
+
+Tooling note: `uv` and the OSV HTTP API are used when present; `pip-audit`/`pipdeptree` are
+optional. No tool is required — lockfiles are parsed natively and OSV degrades gracefully.
+
 ## Install
 
 Core (modules 1–4 + builtin taint) needs only **Python 3.10+** and **ripgrep** on PATH.
@@ -102,7 +124,11 @@ python3 -m patchintel authmap  /tmp/REPO            # pre-auth route set (+ --al
 python3 -m patchintel corpus   /tmp/REPO            # CVE/advisory -> commit -> sink (JSON)
 python3 -m patchintel sinks    /tmp/REPO --subdir SERVER_PKG
 python3 -m patchintel variants /tmp/REPO --subdir SERVER_PKG
+python3 -m patchintel deps     /tmp/REPO            # dependency tree + supply-chain (+ --no-osv offline)
 ```
+
+The full `scan` runs the dependency arm automatically (disable with `--no-deps`, or
+`--no-osv` to skip the network vuln lookup).
 
 Useful flags: `--framework fastapi|flask` (force extractor), `--auth-pattern REGEX`
 (add/override auth names), `--no-autodetect`, `--no-github` (offline corpus),
@@ -114,6 +140,7 @@ Useful flags: `--framework fastapi|flask` (force extractor), `--auth-pattern REG
 export PYTHONPATH=.
 python3 tests/test_authmap.py     # synthetic wrapper-resolution unit test
 python3 tests/test_smoke.py       # end-to-end against the cloned LiteLLM repo
+python3 tests/test_deps.py        # synthetic supply-chain detections (typosquat/install-exec/vuln/vendored)
 ```
 
 The smoke test asserts the generalized tool reproduces the earlier manual LiteLLM
