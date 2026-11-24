@@ -492,3 +492,58 @@ def _lock_name(root: str) -> str | None:
         if os.path.exists(os.path.join(root, f)):
             return f
     return None
+
+
+# ---- reachability cross-link: rank vulnerable deps by whether a PRE-AUTH file imports them ----
+def per_file_imports(root: str) -> dict[str, set[str]]:
+    """Map each .py file -> set of top-level modules it imports (absolute imports only)."""
+    import ast as _ast
+    skip = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build", ".tools"}
+    out: dict[str, set[str]] = {}
+    for dp, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in skip]
+        for f in files:
+            if not f.endswith(".py"):
+                continue
+            fp = os.path.join(dp, f)
+            try:
+                tree = _ast.parse(open(fp, encoding="utf-8", errors="ignore").read())
+            except (OSError, SyntaxError, ValueError):
+                continue
+            tops: set[str] = set()
+            for n in _ast.walk(tree):
+                if isinstance(n, _ast.Import):
+                    for a in n.names:
+                        tops.add(a.name.split(".")[0])
+                elif isinstance(n, _ast.ImportFrom):
+                    if n.module and (n.level or 0) == 0:
+                        tops.add(n.module.split(".")[0])
+            out[os.path.relpath(fp, root)] = tops
+    return out
+
+
+def crosslink_reachability(root: str, vuln_dicts: list[dict], pre_auth_files) -> list[dict]:
+    """Enrich OSV vuln findings with which files import the vulnerable dist, flagging those
+    that are PRE-AUTH route files. A known-vulnerable dependency imported from an unauthenticated
+    request path is far more dangerous than one buried in a build script."""
+    pf = per_file_imports(root)
+    dist_to_files: dict[str, set[str]] = {}
+    for fpath, tops in pf.items():
+        for t in tops:
+            dist = norm(import_to_dist(t))
+            dist_to_files.setdefault(dist, set()).add(fpath)
+    pre_auth_files = set(pre_auth_files or [])
+    out = []
+    for v in vuln_dicts:
+        pkg = norm(v.get("package", "").split("==")[0].split(" ")[0])
+        files = dist_to_files.get(pkg, set())
+        pa = sorted(files & pre_auth_files)
+        e = dict(v)
+        e["importing_file_count"] = len(files)
+        e["importing_files"] = sorted(files)[:15]
+        e["reachable_preauth"] = bool(pa)
+        e["preauth_importers"] = pa[:15]
+        e["reachability_score"] = 100 if pa else (40 if files else 0)
+        out.append(e)
+    out.sort(key=lambda d: (d["reachability_score"],), reverse=True)
+    return out

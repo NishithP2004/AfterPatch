@@ -63,3 +63,26 @@ def test_supplychain_synthetic():
 
 if __name__ == "__main__":
     test_supplychain_synthetic()
+
+
+def test_crosslink_reachability():
+    """A vulnerable dep imported by a pre-auth route file ranks above one imported elsewhere."""
+    import os, tempfile
+    from patchintel import deps
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, "app"))
+        # pre-auth route file imports 'jinja2'; a util file imports 'pillow'
+        with open(os.path.join(tmp, "app", "routes.py"), "w") as fh:
+            fh.write("import jinja2\n\ndef handler():\n    return 1\n")
+        with open(os.path.join(tmp, "app", "util.py"), "w") as fh:
+            fh.write("import PIL\n")
+        vulns = [{"package": "jinja2==3.0.0", "severity": "high", "ref": "GHSA-x"},
+                 {"package": "pillow==9.0.0", "severity": "high", "ref": "GHSA-y"},
+                 {"package": "leftpad==1.0.0", "severity": "low", "ref": "GHSA-z"}]
+        pre_auth = {"app/routes.py"}
+        ranked = deps.crosslink_reachability(tmp, vulns, pre_auth)
+        top = ranked[0]
+        assert top["package"].startswith("jinja2") and top["reachable_preauth"]
+        by = {r["package"].split("==")[0]: r for r in ranked}
+        assert by["pillow"]["importing_file_count"] >= 1 and not by["pillow"]["reachable_preauth"]
+        assert by["leftpad"]["reachability_score"] == 0

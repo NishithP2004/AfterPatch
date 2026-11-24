@@ -141,8 +141,22 @@ def render_deps_section(d: dict) -> str:
             loc = f" `{s['file']}:{s['lineno']}`" if s.get("file") else ""
             L.append(f"- **{s['kind']}** [{s['severity']}] `{s['package']}`{loc} — {s['detail'][:140]}")
         L.append("")
+    ranked = d.get("vulnerable_packages_ranked")
     vulns = d.get("vulnerable_packages", [])
-    if vulns:
+    if ranked:
+        pr = d.get("vulnerable_preauth_reachable", 0)
+        L.append(f"### Vulnerable packages (OSV) — ranked by pre-auth reachability "
+                 f"({pr} reach a pre-auth route file)")
+        L.append("")
+        L.append("| reach | severity | package | imported by | pre-auth importer | advisory |")
+        L.append("|-------|----------|---------|-------------|-------------------|----------|")
+        for v in ranked[:40]:
+            tag = "PRE-AUTH" if v["reachable_preauth"] else ("imported" if v["importing_file_count"] else "—")
+            paimp = (v["preauth_importers"][0] if v.get("preauth_importers") else "—")
+            L.append(f"| {tag} | {v['severity']} | `{v['package']}` | {v['importing_file_count']} files "
+                     f"| `{paimp}` | {v['ref']} |")
+        L.append("")
+    elif vulns:
         L.append("### Vulnerable packages (OSV)")
         L.append("")
         L.append("| severity | package | advisory | detail |")

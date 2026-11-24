@@ -110,6 +110,13 @@ def cmd_scan(args):
     if not args.no_deps:
         print("[6/6] dependency / supply-chain analysis ...", file=sys.stderr)
         dep_result = deps_mod.analyze(root, use_osv=not args.no_osv)
+        # cross-link known-vulnerable deps to the pre-auth reachability frontier
+        vp = dep_result.get("vulnerable_packages") or []
+        if vp:
+            dep_result["vulnerable_packages_ranked"] = deps_mod.crosslink_reachability(
+                root, vp, pre_auth_files)
+            dep_result["vulnerable_preauth_reachable"] = sum(
+                1 for x in dep_result["vulnerable_packages_ranked"] if x["reachable_preauth"])
 
     candidates = report_mod.build_candidates(sink_ranked, taint_paths, variant_findings, dep_result)
     target = {"repo": c.get("repo"), "root": root, "head": c.get("head"), "ref": _ref(root)}
