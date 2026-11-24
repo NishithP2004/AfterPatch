@@ -15,7 +15,8 @@ import subprocess
 import sys
 
 from .config import AuthConfig
-from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod
+from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod
+from .langs import detect_languages
 
 
 def _ref(root: str) -> str:
@@ -85,9 +86,14 @@ def cmd_scan(args):
     print("[2/6] corpus (CVE->commit->sink) ...", file=sys.stderr)
     c = corpus_mod.build(root, max_commits=args.max_commits, use_github=not args.no_github)
 
-    print("[3/6] sink inventory ...", file=sys.stderr)
-    hits = sinks_mod.inventory(root, args.subdir)
-    sink_ranked = sinks_mod.rank_by_proximity(hits, pre_auth_files)
+    print("[3/6] multi-language entrypoints + sink inventory ...", file=sys.stderr)
+    lang_counts = detect_languages(root)
+    scan_langs = sorted(lang_counts)
+    ls = langscan_mod.analyze(root, only=[l for l in scan_langs if l != "python"] or None)
+    # reachability frontier = python pre-auth route files + other-language entrypoint files
+    frontier = set(pre_auth_files) | set(ls.get("entrypoint_files", []))
+    hits = sinks_mod.inventory(root, args.subdir, langs=scan_langs or ["python"])
+    sink_ranked = sinks_mod.rank_by_proximity(hits, frontier)
 
     print("[4/6] incomplete-patch / variant detection ...", file=sys.stderr)
     variant_findings = patchdiff.analyze(root, c, hits)
@@ -113,11 +119,17 @@ def cmd_scan(args):
             "pre_auth_routes": pre_auth, "candidates": candidates[: args.limit],
             "variant_findings": variant_findings, "taint_paths": taint_paths,
             "dependencies": dep_result,
+            "languages": ls,
             "corpus": c,
         }))
     print(f"\nWrote {args.out}/report.md and {args.out}/report.json", file=sys.stderr)
     print(f"pre_auth_routes={authmeta['pre_auth_routes']} candidates={len(candidates)} "
           f"taint_engine={engine.name} taint_paths={len(taint_paths)}")
+
+
+def cmd_langscan(args):
+    r = langscan_mod.analyze(args.repo, only=args.lang or None)
+    print(report_mod.to_json(r))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -147,6 +159,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("variants"); common(sp)
     sp.add_argument("--subdir", default=""); sp.add_argument("--max-commits", type=int, default=400)
     sp.add_argument("--no-github", action="store_true"); sp.set_defaults(func=cmd_variants)
+
+    sp = sub.add_parser("langscan")
+    sp.add_argument("repo", help="path to the target repo")
+    sp.add_argument("--lang", action="append", choices=["python", "go", "c", "java"],
+                    help="restrict to language(s); default = all detected")
+    sp.set_defaults(func=cmd_langscan)
 
     sp = sub.add_parser("deps"); common(sp)
     sp.add_argument("--no-osv", action="store_true", help="skip OSV network lookup (offline)")

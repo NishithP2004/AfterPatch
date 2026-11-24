@@ -24,6 +24,41 @@ SINK_PATTERNS: dict[str, tuple[str, int, str]] = {
     "sql_raw":         (r"\b(execute|executemany|raw|text)\s*\(\s*f?[\"']?.*(SELECT|INSERT|UPDATE|DELETE)", 45, "CWE-89"),
 }
 
+# ---- per-language sink rule sets (regex; weight: RCE/mem-corruption highest) ----
+LANG_SINK_PATTERNS: dict[str, dict[str, tuple[str, int, str]]] = {
+    "python": SINK_PATTERNS,
+    "c": {
+        "os_command":   (r"\b(system|popen|execl|execle|execlp|execv|execve|execvp|posix_spawn)\s*\(", 100, "CWE-78"),
+        "mem_unsafe":   (r"\b(strcpy|strcat|sprintf|vsprintf|gets|stpcpy)\s*\(", 90, "CWE-787"),
+        "mem_copy":     (r"\b(memcpy|memmove|alloca|bcopy)\s*\(", 70, "CWE-787"),
+        "format_str":   (r"\b(printf|fprintf|snprintf|syslog)\s*\([^,)]*\)", 55, "CWE-134"),
+        "int_scan":     (r"\b(scanf|sscanf|fscanf)\s*\(", 45, "CWE-20"),
+        "unsafe_free":  (r"\b(free|realloc)\s*\(", 25, "CWE-416"),
+    },
+    "go": {
+        "os_command":   (r"\b(exec\.Command|exec\.CommandContext|os\.StartProcess|syscall\.(Exec|ForkExec))\s*\(", 100, "CWE-78"),
+        "ssti":         (r"\b(template\.(New|Must)|\.Parse|\.Execute)\s*\(", 50, "CWE-1336"),
+        "unsafe_deser": (r"\b(gob\.NewDecoder|yaml\.Unmarshal|json\.Unmarshal)\s*\(", 45, "CWE-502"),
+        "sql_raw":      (r"\b(db|tx)\.(Query|Exec|QueryRow)\s*\(\s*(fmt\.Sprintf|\"[^\"]*\+)", 45, "CWE-89"),
+        "ssrf_http":    (r"\b(http\.(Get|Post|Head)|http\.NewRequest|client\.Do)\s*\(", 50, "CWE-918"),
+        "path_trav":    (r"\b(os\.Open|os\.ReadFile|ioutil\.ReadFile|filepath\.Join)\s*\(", 40, "CWE-22"),
+        "unsafe_ptr":   (r"\bunsafe\.Pointer\b", 35, "CWE-119"),
+    },
+    "java": {
+        "os_command":   (r"\b(Runtime\.getRuntime\(\)\.exec|ProcessBuilder|Runtime\.exec)\s*\(?", 100, "CWE-78"),
+        "unsafe_deser": (r"\b(ObjectInputStream|readObject|XMLDecoder|readUnshared)\s*\(?", 90, "CWE-502"),
+        "code_eval":    (r"\b(ScriptEngine\w*\.eval|GroovyShell|Compilable|SpelExpressionParser|Expression\w*\.getValue)\s*\(?", 85, "CWE-94"),
+        "reflection":   (r"\b(Class\.forName|\.newInstance|getDeclaredMethod|getMethod)\s*\(", 60, "CWE-470"),
+        "jndi":         (r"\b(InitialContext|\.lookup|JndiTemplate|@Value\(\"\$\{jndi)\s*\(?", 80, "CWE-74"),
+        "sql_raw":      (r"\b(Statement|createStatement|\.execute(Query|Update)?)\s*\([^)]*\+", 45, "CWE-89"),
+        "ssti":         (r"\b(TemplateEngine|freemarker|velocity|Thymeleaf)\b", 50, "CWE-1336"),
+        "ssrf_http":    (r"\b(HttpURLConnection|RestTemplate|WebClient|URL\s*\()", 45, "CWE-918"),
+    },
+}
+
+EXT_TO_LANG_SINKS = {".py": "python", ".go": "go", ".c": "c", ".h": "c", ".cc": "c",
+                     ".cpp": "c", ".cxx": "c", ".hpp": "c", ".java": "java"}
+
 # These, when attacker-influenced, are especially dangerous as "callback/plugin module path" loads.
 PLUGIN_LOAD_HINT = re.compile(r"(callback|custom_logger|custom_handler|plugin|module_path|hook|guardrail)", re.IGNORECASE)
 
@@ -43,24 +78,48 @@ def _rg_available() -> bool:
     return shutil.which("rg") is not None
 
 
-def inventory(root: str, subdir: str = "") -> list[SinkHit]:
+# file-extension globs per language (used by rg + python fallback scanners)
+LANG_GLOBS = {
+    "python": ("*.py",),
+    "go": ("*.go",),
+    "c": ("*.c", "*.h", "*.cc", "*.cpp", "*.cxx", "*.hpp"),
+    "java": ("*.java",),
+}
+
+
+def inventory(root: str, subdir: str = "", langs: list[str] | None = None) -> list[SinkHit]:
+    """Scan for dangerous sinks across one or more languages.
+
+    langs defaults to ["python"] for backward compatibility. Pass the languages detected
+    in the repo (patchintel.langs.detect_languages) for multi-language targets.
+    """
     base = os.path.join(root, subdir) if subdir else root
+    langs = langs or ["python"]
     hits: list[SinkHit] = []
-    if _rg_available():
-        hits = _rg_scan(base, root)
-    else:
-        hits = _py_scan(base, root)
+    for lang in langs:
+        patterns = LANG_SINK_PATTERNS.get(lang)
+        globs = LANG_GLOBS.get(lang)
+        if not patterns or not globs:
+            continue
+        if _rg_available():
+            hits += _rg_scan(base, root, patterns, globs)
+        else:
+            hits += _py_scan(base, root, patterns, globs)
     return hits
 
 
-def _rg_scan(base: str, root: str) -> list[SinkHit]:
+def _rg_scan(base, root, patterns, globs):
     hits: list[SinkHit] = []
-    for sink, (pat, weight, cwe) in SINK_PATTERNS.items():
+    glob_args = []
+    for g in globs:
+        glob_args += ["-g", g]
+    for sink, (pat, weight, cwe) in patterns.items():
         try:
             proc = subprocess.run(
-                ["rg", "-n", "--no-heading", "-g", "*.py",
-                 "-g", "!*/test*", "-g", "!*/.venv/*", "-g", "!*/node_modules/*", pat, base],
-                capture_output=True, text=True, timeout=120,
+                ["rg", "-n", "--no-heading", *glob_args,
+                 "-g", "!*/test*", "-g", "!*/.venv/*", "-g", "!*/vendor/*",
+                 "-g", "!*/node_modules/*", pat, base],
+                capture_output=True, text=True, timeout=180,
             )
         except (subprocess.TimeoutExpired, OSError):
             continue
@@ -74,13 +133,14 @@ def _rg_scan(base: str, root: str) -> list[SinkHit]:
     return hits
 
 
-def _py_scan(base: str, root: str) -> list[SinkHit]:
-    compiled = {k: (re.compile(v[0]), v[1], v[2]) for k, v in SINK_PATTERNS.items()}
+def _py_scan(base, root, patterns, globs):
+    exts = tuple(g.lstrip("*") for g in globs)
+    compiled = {k: (re.compile(v[0]), v[1], v[2]) for k, v in patterns.items()}
     hits: list[SinkHit] = []
     for dp, dirs, files in os.walk(base):
-        dirs[:] = [d for d in dirs if d not in {".git", ".venv", "node_modules", "__pycache__", "test", "tests"}]
+        dirs[:] = [d for d in dirs if d not in {".git", ".venv", "node_modules", "__pycache__", "test", "tests", "vendor"}]
         for f in files:
-            if not f.endswith(".py"):
+            if not f.endswith(exts):
                 continue
             fp = os.path.join(dp, f)
             try:
