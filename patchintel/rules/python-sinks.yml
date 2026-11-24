@@ -1,0 +1,52 @@
+rules:
+  - id: python-os-command-injection
+    languages: [python]
+    severity: ERROR
+    message: "OS command execution sink (CWE-78) - check for attacker-controlled input."
+    metadata: {cwe: "CWE-78", category: security}
+    patterns:
+      - pattern-either:
+          - pattern: os.system(...)
+          - pattern: os.popen(...)
+          - pattern: subprocess.run(...)
+          - pattern: subprocess.Popen(...)
+          - pattern: subprocess.call(...)
+          - pattern: subprocess.check_output(...)
+  - id: python-code-eval
+    languages: [python]
+    severity: ERROR
+    message: "Dynamic code evaluation (CWE-95)."
+    metadata: {cwe: "CWE-95", category: security}
+    patterns:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: exec(...)
+  - id: python-dynamic-import
+    languages: [python]
+    severity: WARNING
+    message: "Dynamic module import (CWE-94) - dangerous if module path is attacker-influenced."
+    metadata: {cwe: "CWE-94", category: security}
+    patterns:
+      - pattern-either:
+          - pattern: __import__(...)
+          - pattern: importlib.import_module(...)
+  - id: python-unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: "Unsafe deserialization (CWE-502)."
+    metadata: {cwe: "CWE-502", category: security}
+    patterns:
+      - pattern-either:
+          - pattern: pickle.loads(...)
+          - pattern: pickle.load(...)
+          - pattern: yaml.load(...)
+          - pattern: jsonpickle.decode(...)
+  - id: python-ssti-from-string
+    languages: [python]
+    severity: WARNING
+    message: "Jinja template from string (CWE-1336 SSTI) - ensure sandboxed + non-user template."
+    metadata: {cwe: "CWE-1336", category: security}
+    patterns:
+      - pattern-either:
+          - pattern: $ENV.from_string(...)
+          - pattern: Template(...)
