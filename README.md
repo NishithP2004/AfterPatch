@@ -58,9 +58,9 @@ patch-intel variants ./vllm                # incomplete-patch / regression findi
 | Language | Entrypoint model | Extractor | Sinks | Notes |
 |----------|------------------|-----------|-------|-------|
 | **Python** | HTTP routes with **wrapper-aware auth boundary** → pre-auth set | stdlib `ast` (FastAPI/Flask) | os_command, eval/exec, deser, SSTI, SSRF, path-trav, SQL, dynamic-import | Strongest arm; auth resolver is the differentiator |
-| **Go** | `http`/mux/gin/echo/chi route regs + `(w,r *http.Request)` handlers | tree-sitter | exec.Command, SSTI, deser, SQL, SSRF, unsafe.Pointer | No per-route auth model yet (ranks by entrypoint proximity) |
+| **Go** | `http`/mux/gin/echo/chi + **custom routers** (Grafana `RouteRegister` `.Get/.Post`, gorilla-mux-via-variable), **gRPC** `Register*Server`, + `(w,r *http.Request)` handlers; **best-effort per-route auth** | tree-sitter | exec.Command, **scoped** SSTI (`template.*` only), SQL, SSRF, path-trav, unsafe.Pointer; `unmarshal` (yaml/json) demoted to low-sev | Route detection requires a `/`-prefixed path literal for overloaded verbs (`.Get/.Post`); auth is keyword/middleware-driven and approximate |
 | **C/C++** | Non-HTTP daemon model: non-static network/parse fns + `main` + **signal handlers** | tree-sitter | system/exec*/popen, strcpy/sprintf/memcpy (+ custom allocators ngx_*/apr_), format-string, scanf, UAF | sigsafety module targets the regreSSHion bug class |
-| **Java** | `@*Mapping`/`@Path` routes + servlet `doGet/doPost` | tree-sitter | Runtime.exec/ProcessBuilder, readObject/XMLDecoder deser, SpEL/ScriptEngine, JNDI, reflection, SQL, SSTI | No per-route auth model yet |
+| **Java** | `@*Mapping`/`@Path` routes + servlet `doGet/doPost` + **Coyote/connector `request_parser`** (true pre-auth HTTP entry); **best-effort per-route auth** (Spring Security/JAX-RS annotations) | tree-sitter | **call-syntax** `Runtime.exec(`/`new ProcessBuilder(`, `new ObjectInputStream(`/`.readObject()` deser, SpEL/ScriptEngine, **Context.lookup(** JNDI, reflection, SQL, SSTI | Auth from `@PreAuthorize/@Secured/@RolesAllowed/@PermitAll`; field/web.xml/SecurityConfig-bean gates not resolved |
 
 For route-less C daemons (sshd/nginx), the "externally-reachable entrypoint" is modelled as
 **functions that first touch attacker bytes** (recv/read/parse/`ngx_http_*`/`sshbuf_*` …) plus
@@ -117,7 +117,23 @@ taint path and a variant/incomplete-patch match.
   closure. **App-level middleware auth and custom JWT `Depends` it doesn't name-match are not
   understood**, so the pre-auth count can be *inflated* on apps that auth globally (e.g. Airflow
   provider worker APIs). Treat the pre-auth list as a review surface, not ground truth.
-- **Go/Java have no auth model yet** — entrypoints are ranked by proximity, not pre-auth.
+- **Go/Java now have a *best-effort* per-route auth model**, so each entrypoint carries a
+  tri-state `reachable_unauth` (surfaced in `langscan` as `auth: {unknown, gated, open}`):
+  - **Java** reads method/class **annotations** — `@PreAuthorize/@PostAuthorize/@Secured/
+    @RolesAllowed/@DenyAll/@RequiresAuthentication` → *gated*; `@PermitAll/@AnonymousAllowed`
+    and Coyote `request_parser` entrypoints → *open* (genuinely pre-auth). **Not resolved:**
+    filter-chains in `web.xml` `<security-constraint>`, `HttpSecurity` config beans, and
+    programmatic/field-level checks — those routes stay `unknown`.
+  - **Go** scans the route-registration call, its router/group receiver, and (for bare
+    handlers) the function body for **auth middleware / auth-check tokens** (`authMiddleware`,
+    `requireAuth`, `authenticate`, `jwtVerify`, Grafana's `reqSignedIn/reqGrafanaAdmin/…`).
+    A match → *gated*; no signal → *unknown*. This is **keyword-driven and approximate**: a
+    middleware applied group-wide at a parent router, or an auth check in a called helper, can
+    be missed, so `unknown` ≠ proven pre-auth. Treat `unknown` as a review surface.
+- **Custom routers / gRPC are best-effort.** Grafana `RouteRegister` and gorilla-mux-via-
+  variable are caught via `.Get/.Post`-with-`/`-path heuristics; wholly custom DSLs and
+  reflection-registered routes are missed. gRPC services are detected at `Register*Server`
+  call sites but per-method auth (unary interceptors) is **not** modelled (`unknown`).
 - **C entrypoint heuristic is coarse** (token-substring), so it over-flags on compute-heavy C
   codebases (e.g. vLLM `csrc/`, Fluent Bit kernels). The signal-safety module is precise; the
   generic C entrypoint set is a filter, not a verdict.
