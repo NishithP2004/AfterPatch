@@ -20,6 +20,7 @@ from .langs import detect_languages
 from . import authmodel as authmodel_mod
 from . import bugclasses as bugclasses_mod
 from . import llm as llm_mod
+from . import fuzzorch as fuzzorch_mod
 
 
 def _ref(root: str) -> str:
@@ -200,6 +201,29 @@ def cmd_patchsem(args):
     print(report_mod.to_json(out))
 
 
+def cmd_fuzzorch(args):
+    """Tier 2.5: auto-generate coverage-guided harnesses + seed corpora + grammar dicts for the
+    top-N ranked pre-auth sinks, or dedup crash logs by ASan stack hash."""
+    if args.dedup_dir:
+        db = fuzzorch_mod.CrashDB(args.crash_db)
+        for root, _d, files in os.walk(args.dedup_dir):
+            for name in files:
+                fp = os.path.join(root, name)
+                try:
+                    txt = open(fp, errors="replace").read()
+                except OSError:
+                    continue
+                db.add(txt, example_path=fp)
+        db.save()
+        print(report_mod.to_json(db.summary()))
+        return
+    langs = sorted(detect_languages(args.repo)) or ["python"]
+    hits = sinks_mod.inventory(args.repo, langs=langs)
+    res = fuzzorch_mod.orchestrate(args.repo, args.out, hits, top_n=args.top,
+                                   hackerone_dir=args.hackerone)
+    print(report_mod.to_json(res))
+
+
 def cmd_sigsafety(args):
     findings = sigsafety_mod.analyze(args.repo)
     print(report_mod.to_json(findings[: args.limit]))
@@ -325,6 +349,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--limit", type=int, default=6)
     sp.add_argument("--offline", action="store_true", help="no network; return stable empty/zero shape")
     sp.set_defaults(func=cmd_intel)
+
+    sp = sub.add_parser("fuzzorch")
+    sp.add_argument("repo", nargs="?", default=".", help="target repo (for harness generation)")
+    sp.add_argument("--out", default="fuzz-generated", help="output dir for generated harnesses")
+    sp.add_argument("--top", type=int, default=5, help="generate for the top-N pre-auth sinks")
+    sp.add_argument("--hackerone", default=None, help="optional HackerOne corpus dir to seed from")
+    sp.add_argument("--dedup-dir", default=None, help="instead: dedup crash logs in this dir")
+    sp.add_argument("--crash-db", default="crashes.json", help="crash-dedup DB path")
+    sp.set_defaults(func=cmd_fuzzorch)
 
     sp = sub.add_parser("patchsem")
     sp.add_argument("repo", help="path to the target repo (with history)")
