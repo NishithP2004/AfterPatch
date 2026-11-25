@@ -17,6 +17,7 @@ import sys
 from .config import AuthConfig
 from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod, intel as intel_mod, fuzz as fuzz_mod, harness as harness_mod, bindiff as bindiff_mod
 from .langs import detect_languages
+from . import authmodel as authmodel_mod
 
 
 def _ref(root: str) -> str:
@@ -144,6 +145,23 @@ def cmd_langscan(args):
     print(report_mod.to_json(r))
 
 
+def cmd_authscore(args):
+    """Tier 1 calibrated auth boundary: compiled gate map + scored entrypoints with evidence."""
+    langs = sorted(detect_languages(args.repo))
+    r = langscan_mod.analyze(args.repo, only=[l for l in langs if l != "python"] or None)
+    out = {"auth_gate_map": r.get("auth_gate_map", []), "languages": {}}
+    for lang, d in r.get("languages", {}).items():
+        eps = d.get("entrypoints", [])
+        if not args.all:
+            eps = [e for e in eps if e.get("auth", {}).get("verdict") != "gated"]
+        eps = sorted(eps, key=lambda e: -e.get("auth", {}).get("score", 0))[: args.limit]
+        out["languages"][lang] = {
+            "calibrated": d.get("auth_calibrated"), "legacy_tristate": d.get("auth"),
+            "entrypoints": eps,
+        }
+    print(report_mod.to_json(out))
+
+
 def cmd_sigsafety(args):
     findings = sigsafety_mod.analyze(args.repo)
     print(report_mod.to_json(findings[: args.limit]))
@@ -269,6 +287,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--limit", type=int, default=6)
     sp.add_argument("--offline", action="store_true", help="no network; return stable empty/zero shape")
     sp.set_defaults(func=cmd_intel)
+
+    sp = sub.add_parser("authscore")
+    sp.add_argument("repo", help="path to the target repo")
+    sp.add_argument("--all", action="store_true", help="include gated entrypoints too")
+    sp.add_argument("--limit", type=int, default=100)
+    sp.set_defaults(func=cmd_authscore)
 
     sp = sub.add_parser("langscan")
     sp.add_argument("repo", help="path to the target repo")

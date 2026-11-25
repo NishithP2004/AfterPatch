@@ -13,6 +13,7 @@ import re
 from .. import ts
 from .base import Entrypoint, iter_files, read_bytes
 from .authhints import go_auth
+from ..authmodel import go_group_auth
 
 # net/http, gorilla/mux, chi, gin, echo + Grafana RouteRegister (Title-case verbs)
 _ROUTE_SELECTORS = {"HandleFunc", "Handle", "HandlerFunc", "Any",
@@ -37,9 +38,10 @@ class GoExtractor:
             if tree is None:
                 continue
             rel = os.path.relpath(path, root)
+            group_auth = go_group_auth(src.decode("utf-8", "ignore"))
             for node in ts.walk(tree.root_node):
                 if node.type == "call_expression":
-                    ep = self._route_call(node, src, rel) or self._grpc_call(node, src, rel)
+                    ep = self._route_call(node, src, rel, group_auth) or self._grpc_call(node, src, rel)
                     if ep:
                         out.append(ep)
                 elif node.type == "function_declaration":
@@ -48,7 +50,7 @@ class GoExtractor:
                         out.append(ep)
         return out
 
-    def _route_call(self, node, src, rel):
+    def _route_call(self, node, src, rel, group_auth=None):
         func = node.child_by_field_name("function")
         if func is None or func.type != "selector_expression":
             return None
@@ -77,6 +79,11 @@ class GoExtractor:
             if not path_str.startswith("/"):
                 return None
         auth = go_auth(call_text, receiver_text)
+        # middleware-chain resolution: route registered on a gated group var (or its parent)?
+        if auth is None and group_auth:
+            recv_var = receiver_text.split(".")[0].strip()
+            if recv_var in group_auth:
+                auth = False
         note = "Go HTTP route registration"
         if "RouteRegister" in receiver_text or receiver_text in ("r", "route", "routes"):
             note = "Go route registration (custom/standard router)"
