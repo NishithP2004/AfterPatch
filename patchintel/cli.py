@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 from .config import AuthConfig
-from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod, intel as intel_mod, fuzz as fuzz_mod
+from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod, intel as intel_mod, fuzz as fuzz_mod, harness as harness_mod
 from .langs import detect_languages
 
 
@@ -157,6 +157,14 @@ def cmd_histsweep(args):
     print(report_mod.to_json(r))
 
 
+def cmd_harness(args):
+    v = harness_mod.LocalValidator(confirm_local_only=args.confirm_local_only)
+    env = dict(kv.split("=", 1) for kv in (args.env or []))
+    res = v.validate(args.image, args.container_port, args.route, verb=args.verb,
+                     env=env or None, healthcheck_path=args.healthcheck)
+    print(report_mod.to_json(res.to_dict()))
+
+
 def cmd_fuzz(args):
     if args.list or not args.harness:
         print(report_mod.to_json({"atheris_available": fuzz_mod.available(),
@@ -218,6 +226,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--no-github", action="store_true", help="skip GitHub advisory lookup (offline)")
     sp.add_argument("--limit", type=int, default=200)
     sp.set_defaults(func=cmd_histsweep)
+
+    sp = sub.add_parser("harness")
+    sp.add_argument("--image", required=True, help="official container image to pull+run locally")
+    sp.add_argument("--container-port", type=int, required=True, help="HTTP port inside the container")
+    sp.add_argument("--route", required=True, help="route path to benign-probe, e.g. /collective_rpc")
+    sp.add_argument("--verb", default="GET", choices=["GET", "POST", "PUT", "PATCH", "DELETE"])
+    sp.add_argument("--healthcheck", default="/", help="path to poll until the server is up")
+    sp.add_argument("--env", action="append", help="K=V env var for the container (repeatable)")
+    sp.add_argument("--confirm-local-only", action="store_true",
+                    help="REQUIRED opt-in; without it the harness refuses (default-off, localhost-only)")
+    sp.set_defaults(func=cmd_harness)
 
     sp = sub.add_parser("fuzz")
     sp.add_argument("harness", nargs="?", choices=sorted(fuzz_mod.HARNESSES),
