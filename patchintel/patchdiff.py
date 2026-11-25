@@ -34,7 +34,7 @@ class VariantFinding:
 
 def _git(root: str, *a: str) -> str:
     try:
-        return subprocess.run(["git", "-C", root, *a], capture_output=True, text=True, timeout=120).stdout
+        return subprocess.run(["git", "-C", root, *a], capture_output=True, text=True, errors="replace", timeout=120).stdout
     except (subprocess.TimeoutExpired, OSError):
         return ""
 

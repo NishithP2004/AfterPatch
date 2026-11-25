@@ -42,7 +42,7 @@ class CorpusEntry:
 
 def _git(root: str, *args: str, timeout: int = 120) -> str:
     try:
-        return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True,
+        return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, errors="replace",
                               timeout=timeout).stdout
     except (subprocess.TimeoutExpired, OSError):
         return ""

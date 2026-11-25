@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 from .config import AuthConfig
-from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod
+from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod
 from .langs import detect_languages
 
 
@@ -149,6 +149,14 @@ def cmd_sigsafety(args):
     print(report_mod.to_json(findings[: args.limit]))
 
 
+def cmd_histsweep(args):
+    r = histsweep_mod.sweep(args.repo, target=args.target,
+                            max_commits=args.max_commits, use_github=not args.no_github)
+    if args.limit:
+        r["candidates"] = r["candidates"][: args.limit]
+    print(report_mod.to_json(r))
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="patch-intel", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -181,6 +189,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("repo", help="path to the target repo (C)")
     sp.add_argument("--limit", type=int, default=50)
     sp.set_defaults(func=cmd_sigsafety)
+
+    sp = sub.add_parser("histsweep")
+    sp.add_argument("repo", help="path to the target repo (cloned, full history)")
+    sp.add_argument("--target", default=None, help="target label (default: repo dir name)")
+    sp.add_argument("--max-commits", type=int, default=300)
+    sp.add_argument("--no-github", action="store_true", help="skip GitHub advisory lookup (offline)")
+    sp.add_argument("--limit", type=int, default=200)
+    sp.set_defaults(func=cmd_histsweep)
 
     sp = sub.add_parser("langscan")
     sp.add_argument("repo", help="path to the target repo")
