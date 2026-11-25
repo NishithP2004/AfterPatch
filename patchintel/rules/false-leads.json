@@ -1,0 +1,34 @@
+{
+  "description": "Known false-lead auto-demotion rules. Each match demotes a finding's score and attaches a reason, so recurring non-bugs stop crowding the top of the ranking. JSON (no yaml dep).",
+  "rules": [
+    {
+      "id": "fluentbit-in-exec-by-design",
+      "reason": "Fluent Bit in_exec/exec plugin runs operator-configured commands by design; not attacker-controlled input.",
+      "path_globs": ["**/in_exec/**", "**/plugins/in_exec*", "**/out_exec*/**", "**/exec/**"],
+      "sink_types": ["os_command"],
+      "repo_hints": ["fluent-bit", "fluentbit"],
+      "demote": 60
+    },
+    {
+      "id": "guard-removed-generic-token",
+      "reason": "Guard-removal flagged on a generic token (auth/token/verify) with no auth-gate context; high false-positive, demote unless corroborated.",
+      "sink_types": ["auth_bypass_removal"],
+      "text_regex": "(?i)(token|verify|check|auth)",
+      "require_no_evidence": true,
+      "demote": 40
+    },
+    {
+      "id": "c-kernel-csrc-overflag",
+      "reason": "C/CUDA compute kernels (e.g. vLLM csrc/) over-flag on format_str/unsafe_free/pointer sinks; not a network-reachable pre-auth surface.",
+      "path_globs": ["**/csrc/**", "**/kernels/**", "**/*.cu", "**/*.cuh"],
+      "sink_types": ["format_str", "unsafe_free", "buffer_overflow", "integer_overflow"],
+      "demote": 50
+    },
+    {
+      "id": "test-and-fixture-code",
+      "reason": "Sink lives in test/fixture/example code, not in a shipped request path.",
+      "path_globs": ["**/test/**", "**/tests/**", "**/testdata/**", "**/fixtures/**", "**/examples/**", "**/*_test.go", "**/test_*.py"],
+      "demote": 45
+    }
+  ]
+}

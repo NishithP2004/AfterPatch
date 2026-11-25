@@ -22,6 +22,7 @@ from . import bugclasses as bugclasses_mod
 from . import llm as llm_mod
 from . import fuzzorch as fuzzorch_mod
 from . import orchestrator as orch_mod
+from . import triage as triage_mod
 
 
 def _ref(root: str) -> str:
@@ -202,6 +203,28 @@ def cmd_patchsem(args):
     print(report_mod.to_json(out))
 
 
+def cmd_triage(args):
+    """Tier 3.7: confidence tiers + known-false-lead auto-demotions + corpus-match signal."""
+    langs = sorted(detect_languages(args.repo)) or ["python"]
+    hits = sinks_mod.inventory(args.repo, langs=langs)
+    findings = [{"file": h.file, "lineno": h.lineno, "sink_type": h.sink_type, "cwe": h.cwe,
+                 "weight": h.weight, "text": h.text, "repo": args.repo} for h in hits]
+    frontier = set()
+    try:
+        amap = authmap_mod.build(args.repo)
+        frontier = {r.get("file", "") for r in amap.get("routes", []) if not r.get("auth", True)}
+    except Exception:
+        pass
+    corpus = {}
+    if args.with_corpus:
+        try:
+            corpus = corpus_mod.build(args.repo, max_commits=40, use_github=False)
+        except Exception:
+            corpus = {}
+    ranked = triage_mod.triage(findings, frontier_files=frontier, corpus=corpus)
+    print(report_mod.to_json({"count": len(ranked), "top": ranked[: args.limit]}))
+
+
 def cmd_multiscan(args):
     """Tier 3.6: scan a queue of (repo[:ref]) targets into one deduped findings DB (keyed by
     normalized-context fingerprint; same pattern across repos collapses to one finding)."""
@@ -368,6 +391,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--limit", type=int, default=6)
     sp.add_argument("--offline", action="store_true", help="no network; return stable empty/zero shape")
     sp.set_defaults(func=cmd_intel)
+
+    sp = sub.add_parser("triage")
+    sp.add_argument("repo", help="target repo")
+    sp.add_argument("--with-corpus", action="store_true", help="add corpus-match (public PoC/H1) signal")
+    sp.add_argument("--limit", type=int, default=40)
+    sp.set_defaults(func=cmd_triage)
 
     sp = sub.add_parser("multiscan")
     sp.add_argument("targets", nargs="+", help="repos or repo:ref entries to scan into one DB")
