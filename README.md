@@ -29,6 +29,8 @@ exists). Multi-language extraction uses tree-sitter grammars pulled in by pip.
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e .                 # core + tree-sitter grammars (Go/C/Java/Python)
 pip install -e '.[semgrep,test]' # optional: offline semgrep sink rules, pytest
+pip install -e '.[llm]'          # optional: local-LLM patch semantics (Ollama SDK)
+pip install -e '.[fuzz]'         # optional: native/embedded fuzzing deps
 ```
 
 Optional external taint engines (not pip packages):
@@ -80,6 +82,59 @@ For route-less C daemons (sshd/nginx), the "externally-reachable entrypoint" is 
    typosquat/non-PyPI/install-exec/vendored-sink heuristics, **cross-linked to the pre-auth
    frontier** so a vulnerable dep imported by an unauthenticated handler ranks highest.
 
+## Real-world discovery upgrades (Tiers 1–3)
+
+Beyond the competition pipeline, patch-intel ships a layered discovery stack (`patch-intel <cmd>`):
+
+**Tier 1 — core precision**
+- **Calibrated auth boundary** (`authscore`, `patchintel/authmodel.py`) — a per-framework
+  middleware/filter-chain resolver compiles auth gates into a **path-glob → auth map** and turns
+  `reachable_unauth` into a *calibrated score with evidence* (emits WHY): Python `add_middleware`/
+  Starlette stack + router dependencies, Java Spring `SecurityConfig` fluent chains + web.xml
+  `<security-constraint>`, Go middleware at `Group()`/`.Use()` resolved up the parent-receiver chain.
+- **Interprocedural summary-based taint** (`patchintel/taintsummary.py`) — per-function param→sink /
+  param→return summaries computed bottom-up to a fixpoint, then stitched route-entry→sink across
+  calls. Measured win: vLLM went from **0** intraprocedural flows to **7** cross-function flows.
+  Custom **CodeQL** query packs (`patchintel/codeql/`) seed pre-auth entrypoints as sources.
+
+**Tier 2 — amplifiers**
+- **Local-LLM patch semantics** (`patchsem`, `patchintel/llm.py`) — classifies each security commit
+  (is-security / CWE / enforced-invariant / complete-vs-partial) with a **locally-run** model via the
+  **Ollama SDK**, then drives a variant hunt by the inferred invariant. Model configurable (default
+  `gemma4:e2b`, `PATCHINTEL_LLM_MODEL`), host configurable (`PATCHINTEL_LLM_HOST`,
+  default `http://localhost:11434`). **Graceful fallback** to the regex/heuristic classifier if no
+  model is present — never hard-fails. All prompts/outputs stay local; nothing is sent to a remote API.
+- **First-class bug-class detectors** (`bugscan`, `patchintel/bugclasses.py`) — insecure
+  deserialization (pickle/`readObject`/YAML/`__reduce__`/Go gob/Ruby Marshal/.NET BinaryFormatter),
+  SSRF (incl. redirect-following + validate-before-resolve bypass), SSTI (Jinja2
+  `render_template_string`/Thymeleaf/Freemarker/Velocity), path-traversal/zip-slip, and auth-bypass
+  (guard-removal) — each guard-aware and reachability-ranked.
+- **Fuzzing orchestration** (`fuzzorch`, `patchintel/fuzzorch.py`) — templatizes harnesses,
+  auto-generates an Atheris stub from a pre-auth entrypoint + input type, emits a grammar-aware
+  libFuzzer dict, seeds a corpus from project fixtures (+ optional HackerOne corpus), and dedups
+  crashes by ASan stack hash linked to sink/CWE.
+
+**Tier 3 — scale & triage**
+- **Cross-repo orchestrator + dedup** (`multiscan`, `patchintel/orchestrator.py`) — a queue of
+  (repo, ref) scanned into one findings DB keyed by a **normalized-context fingerprint**, so the same
+  pattern across repos collapses to one finding (Redis+vLLM: 3,755 hits → 2,109 unique, 6 cross-repo).
+- **Diff-over-time monitor** (`monitor`) — re-scan HEAD vs a last ref and surface only NEW sinks /
+  REMOVED guards (fingerprint-based, ignores line churn; read-only `git worktree`).
+- **Triage polish** (`triage`, `patchintel/triage.py` + `rules/false-leads.json`) — confidence tiers
+  with explicit evidence, auto-demotion of known false-leads (Fluent Bit `in_exec` by-design, vLLM
+  `csrc/` kernels, guard-removed generic tokens, test/fixture code), and a corpus-match signal that
+  boosts findings with a known public PoC / HackerOne report (EPSS/KEV already wired in `intel`).
+
+### Local LLM (Ollama) setup
+```bash
+pip install -e '.[llm]'
+curl -fsSL https://ollama.com/install.sh | sh    # install the server
+ollama serve &                                   # start it (localhost:11434)
+ollama pull gemma4:e2b                            # or set PATCHINTEL_LLM_MODEL to a tag you have
+patch-intel patchsem <repo> --variants
+```
+If the configured model isn't pulled, `patchsem` logs it and falls back to heuristics automatically.
+
 ## Output format
 
 `report.md` — triage-ordered: target header, **Top candidates** table (score, signals,
@@ -114,6 +169,13 @@ taint path and a variant/incomplete-patch match.
 | `fuzz` (pydantic) | Embedded-CPython cargo-fuzz of pydantic-core's VALIDATION logic (ASan on the Rust validators) via `tests/fuzz/native/build_pydantic_validate.sh` | needs `python3.13-dev` |
 | `harness` | localhost dynamic-validation: pull+run an OFFICIAL image (rootless podman), benign-canary probe a route unauthenticated | `--image`, `--container-port`, `--route`, `--verb`, `--env`, `--confirm-local-only` (default-OFF) |
 | `bindiff` | Ghidra-headless function-hash BinDiff of a patched vs unpatched binary to localize a silent fix | `--old`, `--new`, `--ghidra-home`, `--out-dir`, `--limit` |
+| `authscore` | **calibrated** per-route auth boundary with evidence (Tier 1): framework-aware middleware/filter-chain → path-glob→auth map; score + WHY | `--framework`, `--limit` |
+| `bugscan` | first-class bug-class detectors (Tier 2): insecure-deser, SSRF (+redirect/validate-before-resolve), SSTI, path-traversal/zip-slip, auth-bypass guard-removal — reachability-ranked | `--bug-class`, `--no-authbypass`, `--limit` |
+| `patchsem` | **local-LLM** patch-semantics (Tier 2): classify each security commit (is-security/CWE/invariant/complete) via Ollama, then invariant-guided variant hunt; graceful heuristic fallback | `--model`, `--host`, `--max-commits`, `--variants`, `--limit` |
+| `fuzzorch` | fuzzing orchestration (Tier 2): auto-generate Atheris harness + grammar dict + seed corpus from top pre-auth sinks; ASan-stack-hash crash dedup | `--out`, `--top`, `--hackerone`, `--dedup-dir`, `--crash-db` |
+| `multiscan` | cross-repo orchestrator (Tier 3): scan a queue of repos into one findings DB deduped by normalized-context fingerprint | `--db` |
+| `monitor` | diff-over-time (Tier 3): surface only NEW sinks / REMOVED guards between two git refs (read-only worktrees) | (old_ref, new_ref) |
+| `triage` | triage polish (Tier 3): confidence tiers (proven-flow\|frontier-file-only\|regex-only) + known-false-lead auto-demotions + public-PoC/H1 corpus-match signal | `--with-corpus`, `--limit` |
 
 ## Limitations (read before trusting a result)
 
@@ -178,6 +240,16 @@ taint path and a variant/incomplete-patch match.
 - **Exploit-likelihood (`intel`)** EPSS+KEV and HexBrain use OPEN endpoints only (no API key); they
   degrade to empty/zero offline. HexBrain keyed `/api/v1/*` tools are intentionally NOT called.
 - **OSV lookups and GitHub advisories need network**; run `--no-osv`/`--no-github` offline.
+- **Local-LLM patch semantics (`patchsem`)** — the Ollama SDK + server run on-box and the
+  availability-probe + graceful heuristic fallback are proven live; the full LLM prompt/parse path is
+  unit-proven via an injectable classifier. **Real model inference was not run on this box**: model
+  pulls fail here because the sandbox resolves Ollama's blob CDN to a non-public IP and the client
+  refuses the redirect. On any host where `ollama pull <model>` succeeds, the arm activates with zero
+  code change. See `findings/tier2-llm-patchsem.md`.
+- **Cross-repo `multiscan`** scans each repo as it sits on disk (pin the ref first); scans run
+  sequentially today (the dedup DB is built for a parallel producer). **`triage`** tiering is only as
+  good as the frontier/flow evidence passed in — when `authmap` can't map a target's routes, findings
+  land conservatively as `regex-only`.
 
 ## Tests
 
