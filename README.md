@@ -106,7 +106,12 @@ taint path and a variant/incomplete-patch match.
 | `sinks` | dangerous-sink inventory | `--subdir`, `--limit` |
 | `corpus` | CVE→commit→sink corpus | `--max-commits`, `--no-github` |
 | `variants` | incomplete-patch / regression findings | `--max-commits`, `--no-github` |
-| `deps` | dependency / supply-chain + OSV | `--no-osv` |
+| `deps` | dependency / supply-chain + OSV + EPSS/KEV composite rank | `--no-osv` |
+| `histsweep` | commit-history variant sweep (silent-fix / incomplete-patch / un-backported variant / reintroduced-invariant) over FULL security-fix history | `--max-commits`, `--no-github`, `--limit`, `--target` |
+| `intel` | EPSS (FIRST) + CISA-KEV exploit-likelihood for CVEs; HexBrain open-data discovery narratives per weakness class | `--cve`, `--hexbrain-class`, `--limit`, `--offline` |
+| `fuzz` | Atheris coverage-guided fuzz of the default 0-auth request path (httptools/h11/python-multipart/starlette) | `--list`, `--max-total-time`, `--runs`, `--libfuzzer-arg` |
+| `harness` | localhost dynamic-validation: pull+run an OFFICIAL image (rootless podman), benign-canary probe a route unauthenticated | `--image`, `--container-port`, `--route`, `--verb`, `--env`, `--confirm-local-only` (default-OFF) |
+| `bindiff` | Ghidra-headless function-hash BinDiff of a patched vs unpatched binary to localize a silent fix | `--old`, `--new`, `--ghidra-home`, `--out-dir`, `--limit` |
 
 ## Limitations (read before trusting a result)
 
@@ -142,6 +147,23 @@ taint path and a variant/incomplete-patch match.
   not expressible as a line regex. The entrypoint model still points you at the right file.
 - **Dependency reachability is first-order** (direct import by a pre-auth file). Transitive
   module-graph closure is future work.
+- **Commit-history sweep (`histsweep`)** matches security-shaped commit *subjects*; projects that
+  record fixes elsewhere (nginx `CHANGES`, terse subjects) are under-covered, and the
+  `reachable_unauth` frontier tag over-claims on C (e.g. Fluent Bit `in_exec` is config-by-design,
+  not attacker input — flagged as a known false-lead source). `guard_removed` on generic tokens is
+  low-precision refactor noise. Needs full history (`git fetch --unshallow`); shallow clones yield 0.
+- **Fuzzing (`fuzz`)** instruments Python only (Atheris). `httptools`/llhttp is a **C extension**, so
+  that harness runs **blind** (no coverage) — the real memory-safety surface needs a native
+  libFuzzer/AFL++ + ASan build of llhttp; pydantic-core (Rust) needs `cargo fuzz`. Neither is wired.
+- **Dynamic harness (`harness`)** is **default-OFF, localhost-only, benign-probe-only**. It decides
+  *pre-auth reachability of an endpoint* (HTTP not in {401,403}), **never** code execution. Uses
+  rootless podman (verified working on-box). See `findings/harness-usage.md`.
+- **BinDiff (`bindiff`)** needs Ghidra + a recent JDK (12.2 rejects JDK 21; **JDK 25** works) and
+  uses a **Java** export script (Ghidra 12.x `.py` needs PyGhidra, not provisioned). Mnemonic-hash
+  diffing of independently-compiled binaries has baseline add/remove churn; the same-name changed
+  set is the signal. It **localizes** a fix; it does not prove reachability — manual RE/fuzzing next.
+- **Exploit-likelihood (`intel`)** EPSS+KEV and HexBrain use OPEN endpoints only (no API key); they
+  degrade to empty/zero offline. HexBrain keyed `/api/v1/*` tools are intentionally NOT called.
 - **OSV lookups and GitHub advisories need network**; run `--no-osv`/`--no-github` offline.
 
 ## Tests

@@ -22,3 +22,6 @@ pytest>=8.0
 #   CodeQL : download the bundle, set CODEQL_BIN or drop it in ./.tools/codeql/codeql
 #            https://github.com/github/codeql-action/releases/latest/download/codeql-bundle-linux64.tar.gz
 #   Joern  : https://docs.joern.io/installation/
+
+# Optional: fuzzing (pip install -e .[fuzz]) - Atheris instruments Python; httptools is a C ext (blind)
+# atheris; httptools; h11; python-multipart; starlette
