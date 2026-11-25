@@ -23,3 +23,14 @@ exact function pydantic-core uses for request bodies). pydantic-core's own `vali
 embedded CPython (PyO3) and is NOT fuzzed here — documented as a gap in the findings.
 
 Built binaries, corpora, and clones are intentionally kept out of git (see `.gitignore`).
+
+
+## pydantic-core validation logic (embedded CPython)
+```bash
+# needs rustup nightly + cargo-fuzz + clang + python3.13-dev (shared libpython)
+../native/build_pydantic_validate.sh /tmp/pyd-fuzz 240
+```
+`pydantic-validate/validate_json.rs` builds a representative `SchemaValidator` and fuzzes
+`validate_json` with **pydantic-core 2.41.5 compiled under ASan** (path dep) + embedded CPython
+(pyo3 auto-initialize). This covers the validation logic the jiter-only fuzzer could not reach.
+Ran clean (~5.3M execs, 0 crashes); see `findings/fuzz-pydantic-validate.md`.

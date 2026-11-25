@@ -1,0 +1,22 @@
+[package]
+name = "pyd-fuzz-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+pyo3 = { version = "0.26", features = ["auto-initialize"] }
+pydantic-core = { path = "../../pydantic-core" }
+
+[[bin]]
+name = "validate_json"
+path = "fuzz_targets/validate_json.rs"
+test = false
+doc = false
+
+[profile.release]
+debug = 1

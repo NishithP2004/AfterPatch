@@ -39,3 +39,16 @@ def test_build_scripts_executable():
         assert os.stat(p).st_mode & stat.S_IXUSR, f"{s} not executable"
         head = open(p).readline()
         assert head.startswith("#!")
+
+
+def test_pydantic_validate_harness_tree():
+    base = os.path.join(ROOT, "pydantic-validate")
+    tgt = os.path.join(base, "validate_json.rs")
+    assert _nonempty(tgt)
+    src = open(tgt).read()
+    assert "validate_json" in src and "append_to_inittab" in src and "SchemaValidator" in src
+    assert _nonempty(os.path.join(base, "fuzz-Cargo.toml"))
+    seeds = os.listdir(os.path.join(base, "seeds"))
+    assert any(s.endswith(".json") for s in seeds)
+    bs = os.path.join(ROOT, "build_pydantic_validate.sh")
+    assert _nonempty(bs) and (os.stat(bs).st_mode & stat.S_IXUSR)

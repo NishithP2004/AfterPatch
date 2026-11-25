@@ -111,6 +111,7 @@ taint path and a variant/incomplete-patch match.
 | `intel` | EPSS (FIRST) + CISA-KEV exploit-likelihood for CVEs; HexBrain open-data discovery narratives per weakness class | `--cve`, `--hexbrain-class`, `--limit`, `--offline` |
 | `fuzz` | Atheris coverage-guided fuzz of the default 0-auth request path (httptools/h11/python-multipart/starlette) | `--list`, `--max-total-time`, `--runs`, `--libfuzzer-arg` |
 | `fuzz` (native) | NATIVE coverage-guided fuzzers for the pre-auth C/Rust parse surface Atheris can't reach — llhttp (libFuzzer+ASan+UBSan) and jiter (cargo-fuzz+ASan) — via `tests/fuzz/native/build_{llhttp,jiter}.sh` | see `tests/fuzz/native/README.md` |
+| `fuzz` (pydantic) | Embedded-CPython cargo-fuzz of pydantic-core's VALIDATION logic (ASan on the Rust validators) via `tests/fuzz/native/build_pydantic_validate.sh` | needs `python3.13-dev` |
 | `harness` | localhost dynamic-validation: pull+run an OFFICIAL image (rootless podman), benign-canary probe a route unauthenticated | `--image`, `--container-port`, `--route`, `--verb`, `--env`, `--confirm-local-only` (default-OFF) |
 | `bindiff` | Ghidra-headless function-hash BinDiff of a patched vs unpatched binary to localize a silent fix | `--old`, `--new`, `--ghidra-home`, `--out-dir`, `--limit` |
 
@@ -158,8 +159,12 @@ taint path and a variant/incomplete-patch match.
   surface is now covered by `tests/fuzz/native/`: **llhttp** (C HTTP parser under httptools) built
   with `clang -fsanitize=fuzzer,address,undefined`, and **jiter 0.11.1** (Rust JSON parser under
   pydantic-core) via `cargo fuzz` (nightly) + ASan. Both ran clean (~28M execs, 0 crashes; see
-  `findings/fuzz-native.md`). **Not fuzzed:** pydantic-core's own `validate_json` (needs embedded
-  CPython/PyO3) and the httptools Cython glue — documented gaps.
+  `findings/fuzz-native.md`). pydantic-core's **validation logic** is also now fuzzed via an
+  embedded-CPython cargo-fuzz target (`tests/fuzz/native/pydantic-validate`, pydantic-core 2.41.5
+  built under ASan + pyo3 auto-initialize; ~5.3M execs, 0 crashes; `findings/fuzz-pydantic-validate.md`)
+  — so the FastAPI pre-auth path is fuzz-covered end to end (HTTP framing, JSON parse, body
+  validation). **Still not fuzzed:** the non-wire `validate_python` path and alternative schema
+  shapes; the httptools Cython glue. (Embedded link needs a shared `libpython`, e.g. `python3.13-dev`.)
 - **Dynamic harness (`harness`)** is **default-OFF, localhost-only, benign-probe-only**. It decides
   *pre-auth reachability of an endpoint* (HTTP not in {401,403}), **never** code execution. Uses
   rootless podman (verified working on-box). See `findings/harness-usage.md`.
