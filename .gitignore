@@ -24,3 +24,9 @@ tests/fuzz/corpus_starlette/*
 !tests/fuzz/corpus_starlette/seed_*
 tests/fuzz/slow-unit-*
 tests/fuzz/runlogs/
+# native fuzz build artifacts (keep sources/seeds/scripts only)
+tests/fuzz/native/**/corpus/
+tests/fuzz/native/**/artifacts/
+tests/fuzz/native/**/target/
+tests/fuzz/native/**/*.o
+tests/fuzz/native/**/llhttp_fuzz
