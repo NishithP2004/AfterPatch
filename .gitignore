@@ -8,3 +8,8 @@ venv/
 pintel-out/
 *.sarif
 .DS_Store
+
+# fuzzing artifacts
+crash-*
+tests/fuzz/crash-*
+*.profraw

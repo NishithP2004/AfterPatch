@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 from .config import AuthConfig
-from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod, intel as intel_mod
+from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod, intel as intel_mod, fuzz as fuzz_mod
 from .langs import detect_languages
 
 
@@ -157,6 +157,16 @@ def cmd_histsweep(args):
     print(report_mod.to_json(r))
 
 
+def cmd_fuzz(args):
+    if args.list or not args.harness:
+        print(report_mod.to_json({"atheris_available": fuzz_mod.available(),
+                                  "harnesses": fuzz_mod.list_harnesses()}))
+        return
+    rc = fuzz_mod.run(args.harness, max_total_time=args.max_total_time,
+                      runs=args.runs, extra=args.libfuzzer_arg)
+    sys.exit(rc)
+
+
 def cmd_intel(args):
     out = {}
     if args.cve:
@@ -208,6 +218,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--no-github", action="store_true", help="skip GitHub advisory lookup (offline)")
     sp.add_argument("--limit", type=int, default=200)
     sp.set_defaults(func=cmd_histsweep)
+
+    sp = sub.add_parser("fuzz")
+    sp.add_argument("harness", nargs="?", choices=sorted(fuzz_mod.HARNESSES),
+                    help="which parser harness to fuzz; omit with --list to enumerate")
+    sp.add_argument("--list", action="store_true", help="list harnesses and atheris availability")
+    sp.add_argument("--max-total-time", type=int, default=60, help="seconds to fuzz (default 60)")
+    sp.add_argument("--runs", type=int, default=None, help="fixed iteration count instead of a time budget")
+    sp.add_argument("--libfuzzer-arg", action="append", help="pass-through libFuzzer flag (repeatable)")
+    sp.set_defaults(func=cmd_fuzz)
 
     sp = sub.add_parser("intel")
     sp.add_argument("--cve", action="append", help="CVE id to score via EPSS + CISA-KEV (repeatable)")
