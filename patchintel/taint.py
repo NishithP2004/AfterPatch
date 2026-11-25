@@ -180,7 +180,10 @@ class JoernEngine:
 
 
 def get_engine(prefer: str = "auto", allow_codeql: bool = True) -> TaintEngine:
-    if prefer == "builtin":
+    from .taintsummary import SummaryTaintEngine
+    if prefer in ("builtin", "summary"):
+        return SummaryTaintEngine()
+    if prefer == "builtin-intra":
         return BuiltinHeuristicEngine()
     if prefer == "codeql":
         return CodeQLEngine()
@@ -193,7 +196,48 @@ def get_engine(prefer: str = "auto", allow_codeql: bool = True) -> TaintEngine:
     jo = JoernEngine()
     if jo.available():
         return jo
-    return BuiltinHeuristicEngine()
+    from .taintsummary import SummaryTaintEngine
+    return SummaryTaintEngine()
+
+
+
+# ---------------- CodeQL custom pre-auth source seeding (Tier 1.2) ----------------
+def preauth_pack_dir() -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "codeql", "queries")
+
+
+def write_preauth_sources(route_verdicts, out_path: str) -> int:
+    """Emit a CodeQL data-extension (preauth-sources.yml) listing (file, handler) rows for
+    every PRE-AUTH route, so the custom query pack seeds OUR entrypoints as taint sources.
+
+    route_verdicts: iterable of objects/dicts with .file/.handler/.pre_auth (authmap verdicts).
+    Returns the number of rows written. This fuses our auth-boundary differentiator with
+    CodeQL's interprocedural dataflow. (The CodeQL DB build is slow; gated behind --enable-codeql.)
+    """
+    rows = []
+    for v in route_verdicts:
+        pre = v.get("pre_auth") if isinstance(v, dict) else getattr(v, "pre_auth", False)
+        if not pre:
+            continue
+        f = v.get("file") if isinstance(v, dict) else getattr(v, "file", "")
+        h = v.get("handler") if isinstance(v, dict) else getattr(v, "handler", "")
+        if f and h:
+            rows.append((f, h))
+    rows = sorted(set(rows))
+    body = ["extensions:",
+            "  - addsTo:",
+            "      pack: patchintel/preauth-queries",
+            "      extensible: preauthSourceRow",
+            "    data:"]
+    for f, h in rows:
+        body.append(f'      - [{_yaml_str(f)}, {_yaml_str(h)}]')
+    with open(out_path, "w") as fh:
+        fh.write("\n".join(body) + "\n")
+    return len(rows)
+
+
+def _yaml_str(x: str) -> str:
+    return '"' + x.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def paths_to_dict(paths: list[TaintPath]) -> list[dict]:
