@@ -1,7 +1,0 @@
-GET / HTTP/1.2
-H:T 
-Hox:T//
-t:
-T
-T
-

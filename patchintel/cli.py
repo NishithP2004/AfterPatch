@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 from .config import AuthConfig
-from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod, intel as intel_mod, fuzz as fuzz_mod, harness as harness_mod
+from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod, intel as intel_mod, fuzz as fuzz_mod, harness as harness_mod, bindiff as bindiff_mod
 from .langs import detect_languages
 
 
@@ -157,6 +157,13 @@ def cmd_histsweep(args):
     print(report_mod.to_json(r))
 
 
+def cmd_bindiff(args):
+    r = bindiff_mod.run_pair(args.old, args.new, gh_home=args.ghidra_home, out_dir=args.out_dir)
+    if args.limit and "deltas" in r:
+        r["deltas"] = r["deltas"][: args.limit]
+    print(report_mod.to_json(r))
+
+
 def cmd_harness(args):
     v = harness_mod.LocalValidator(confirm_local_only=args.confirm_local_only)
     env = dict(kv.split("=", 1) for kv in (args.env or []))
@@ -226,6 +233,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--no-github", action="store_true", help="skip GitHub advisory lookup (offline)")
     sp.add_argument("--limit", type=int, default=200)
     sp.set_defaults(func=cmd_histsweep)
+
+    sp = sub.add_parser("bindiff")
+    sp.add_argument("--old", required=True, help="unpatched binary (prior release)")
+    sp.add_argument("--new", required=True, help="patched binary (release with the CVE fix)")
+    sp.add_argument("--ghidra-home", default=None, help="Ghidra install dir (else $GHIDRA_HOME / autodetect)")
+    sp.add_argument("--out-dir", default=None, help="where to write the per-binary hash exports")
+    sp.add_argument("--limit", type=int, default=60)
+    sp.set_defaults(func=cmd_bindiff)
 
     sp = sub.add_parser("harness")
     sp.add_argument("--image", required=True, help="official container image to pull+run locally")

@@ -1,0 +1,11 @@
+GET / HTTP/0.1
+Hood: ½
+Hopt:
+t: x
+Ct-0.1t: 
+G:gc/ 
+Hopt: x
+Contype:p
+td:
+
+5GET

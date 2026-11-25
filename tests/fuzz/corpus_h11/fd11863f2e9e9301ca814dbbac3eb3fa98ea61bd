@@ -1,0 +1,6 @@
+GET / HTTP/0.1
+Host: 
+Transfer-Encoding: chunked
+
+6E
+0
