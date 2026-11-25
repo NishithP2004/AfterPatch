@@ -18,6 +18,7 @@ from .config import AuthConfig
 from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod, intel as intel_mod, fuzz as fuzz_mod, harness as harness_mod, bindiff as bindiff_mod
 from .langs import detect_languages
 from . import authmodel as authmodel_mod
+from . import bugclasses as bugclasses_mod
 
 
 def _ref(root: str) -> str:
@@ -162,6 +163,20 @@ def cmd_authscore(args):
     print(report_mod.to_json(out))
 
 
+def cmd_bugscan(args):
+    """Tier 2: first-class bug-class detectors (deser/SSRF/SSTI/zip-slip) + auth-bypass removals,
+    ranked by pre-auth reachability with guard-aware demotion."""
+    from . import histsweep as _hs
+    frontier = _hs.reachability_frontier(args.repo)
+    findings = bugclasses_mod.scan(args.repo, frontier)
+    if not args.no_authbypass:
+        findings += bugclasses_mod.auth_bypass_removals(args.repo)
+    findings.sort(key=lambda f: -f.get("score", 0))
+    if args.bug_class:
+        findings = [f for f in findings if f["bug_class"] in args.bug_class]
+    print(report_mod.to_json(findings[: args.limit]))
+
+
 def cmd_sigsafety(args):
     findings = sigsafety_mod.analyze(args.repo)
     print(report_mod.to_json(findings[: args.limit]))
@@ -287,6 +302,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--limit", type=int, default=6)
     sp.add_argument("--offline", action="store_true", help="no network; return stable empty/zero shape")
     sp.set_defaults(func=cmd_intel)
+
+    sp = sub.add_parser("bugscan")
+    sp.add_argument("repo", help="path to the target repo")
+    sp.add_argument("--bug-class", action="append",
+                    choices=["insecure_deserialization", "ssrf", "ssti",
+                             "path_traversal_zipslip", "auth_bypass"],
+                    help="restrict to bug class(es)")
+    sp.add_argument("--no-authbypass", action="store_true",
+                    help="skip the git-history auth-guard-removal pass")
+    sp.add_argument("--limit", type=int, default=100)
+    sp.set_defaults(func=cmd_bugscan)
 
     sp = sub.add_parser("authscore")
     sp.add_argument("repo", help="path to the target repo")
