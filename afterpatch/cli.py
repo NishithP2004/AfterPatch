@@ -1,4 +1,4 @@
-"""patch-intel CLI.
+"""AfterPatch CLI.
 
 Subcommands:
   authmap   - map routes and compute the pre-auth reachable set
@@ -316,7 +316,7 @@ def cmd_intel(args):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="patch-intel", description=__doc__,
+    p = argparse.ArgumentParser(prog="afterpatch", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -420,8 +420,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("patchsem")
     sp.add_argument("repo", help="path to the target repo (with history)")
-    sp.add_argument("--model", default=None, help="Ollama model (default gemma4:e2b / $PATCHINTEL_LLM_MODEL)")
-    sp.add_argument("--host", default=None, help="Ollama host (default http://localhost:11434 / $PATCHINTEL_LLM_HOST)")
+    sp.add_argument("--model", default=None, help="Ollama model (default gemma4:e2b / $AFTERPATCH_LLM_MODEL)")
+    sp.add_argument("--host", default=None, help="Ollama host (default http://localhost:11434 / $AFTERPATCH_LLM_HOST)")
     sp.add_argument("--max-commits", type=int, default=40)
     sp.add_argument("--variants", action="store_true", help="also run the invariant-guided variant hunt")
     sp.add_argument("--limit", type=int, default=40)

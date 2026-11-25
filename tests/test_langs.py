@@ -3,9 +3,9 @@ import os
 import tempfile
 import pytest
 
-from patchintel import ts
-from patchintel.langs import get_extractor, detect_languages
-from patchintel.sinks import inventory
+from afterpatch import ts
+from afterpatch.langs import get_extractor, detect_languages
+from afterpatch.sinks import inventory
 
 GO = '''package main
 import ("net/http"; "os/exec")
@@ -88,7 +88,7 @@ int main(){ setup(); return 0; }
 
 @pytest.mark.skipif(not ts.available("c"), reason="tree-sitter c grammar not installed")
 def test_sigsafety():
-    from patchintel import sigsafety
+    from afterpatch import sigsafety
     with tempfile.TemporaryDirectory() as tmp:
         _write(tmp, "d.c", SIG_C)
         f = sigsafety.analyze(tmp)

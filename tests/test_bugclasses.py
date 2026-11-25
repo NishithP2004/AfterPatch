@@ -1,6 +1,6 @@
 """Tier 2: first-class bug-class detectors."""
 import os, textwrap
-from patchintel import bugclasses as B
+from afterpatch import bugclasses as B
 
 
 def _w(tmp, rel, code):

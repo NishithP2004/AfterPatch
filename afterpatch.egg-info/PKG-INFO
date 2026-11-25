@@ -1,7 +1,7 @@
 Metadata-Version: 2.4
-Name: patch-intel
+Name: afterpatch
 Version: 0.1.0
-Summary: Patch-intelligence + pre-auth reachability vuln-triage tool (Zero Day Cloud oriented)
+Summary: AfterPatch: patch-intelligence + pre-auth reachability vuln-discovery tool
 Requires-Python: >=3.10
 Requires-Dist: tree-sitter>=0.21
 Requires-Dist: tree-sitter-python>=0.21
@@ -18,5 +18,13 @@ Provides-Extra: semgrep
 Requires-Dist: semgrep>=1.100; extra == "semgrep"
 Provides-Extra: harness
 Requires-Dist: httpx>=0.27; extra == "harness"
+Provides-Extra: fuzz
+Requires-Dist: atheris>=3.1; extra == "fuzz"
+Requires-Dist: httptools>=0.6; extra == "fuzz"
+Requires-Dist: h11>=0.14; extra == "fuzz"
+Requires-Dist: python-multipart>=0.0.9; extra == "fuzz"
+Requires-Dist: starlette>=0.37; extra == "fuzz"
+Provides-Extra: llm
+Requires-Dist: ollama>=0.3; extra == "llm"
 Provides-Extra: test
 Requires-Dist: pytest>=8.0; extra == "test"

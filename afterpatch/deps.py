@@ -270,7 +270,7 @@ def osv_batch(pkgs: list[Package], timeout: int = 25, enrich_cap: int = 40) -> l
         req = urllib.request.Request(
             "https://api.osv.dev/v1/querybatch",
             data=json.dumps({"queries": queries}).encode(),
-            headers={"Content-Type": "application/json", "User-Agent": "patch-intel"})
+            headers={"Content-Type": "application/json", "User-Agent": "afterpatch"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             results = json.loads(r.read().decode()).get("results", [])
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
@@ -305,7 +305,7 @@ def osv_batch(pkgs: list[Package], timeout: int = 25, enrich_cap: int = 40) -> l
 def _osv_detail(vuln_id: str, timeout: int = 20):
     try:
         req = urllib.request.Request(f"https://api.osv.dev/v1/vulns/{vuln_id}",
-                                     headers={"User-Agent": "patch-intel"})
+                                     headers={"User-Agent": "afterpatch"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             d = json.loads(r.read().decode())
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):

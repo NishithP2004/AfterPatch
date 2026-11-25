@@ -1,6 +1,6 @@
 """Unit test for the wrapper-aware auth-boundary mapper on a synthetic FastAPI app."""
 import os, tempfile, textwrap
-from patchintel.authmap import map_routes
+from afterpatch.authmap import map_routes
 
 APP = textwrap.dedent('''
     from fastapi import APIRouter, Depends

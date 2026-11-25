@@ -1,6 +1,6 @@
 # Localhost dynamic-validation harness — usage & safety
 
-`patchintel/harness.py` auto-triages a **ranked static candidate** against the target's
+`afterpatch/harness.py` auto-triages a **ranked static candidate** against the target's
 **official container image**, pulled and run **locally**, to answer one question:
 *is the sink reachable WITHOUT auth in a default deployment?* — using a **benign probe only**.
 
@@ -24,16 +24,16 @@ no privileged daemon. If no runtime is present the harness degrades to a safe re
 ```bash
 cd patch-intel && . .venv/bin/activate && export PYTHONPATH=.
 # default-off: this REFUSES (prints enabled=false)
-python -m patchintel.cli harness --image docker.io/library/nginx --container-port 80 --route /
+python -m afterpatch.cli harness --image docker.io/library/nginx --container-port 80 --route /
 
 # opt-in benign probe of an unauthenticated route
-python -m patchintel.cli harness --confirm-local-only \
+python -m afterpatch.cli harness --confirm-local-only \
   --image docker.io/kennethreitz/httpbin --container-port 80 \
   --route /get --verb GET --healthcheck /get
 # -> reachable_unauth=true, http_status=200, marker_reflected=true
 
 # an auth-gated route is correctly reported as NOT pre-auth
-python -m patchintel.cli harness --confirm-local-only \
+python -m afterpatch.cli harness --confirm-local-only \
   --image docker.io/kennethreitz/httpbin --container-port 80 \
   --route /basic-auth/user/passwd --healthcheck /get
 # -> reachable_unauth=false, http_status=401

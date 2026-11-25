@@ -1,6 +1,6 @@
 """Ghidra bindiff: diff logic + autodetect (no Ghidra required for the unit tests)."""
 import json
-from patchintel import bindiff
+from afterpatch import bindiff
 
 
 def test_diff_exports(tmp_path):

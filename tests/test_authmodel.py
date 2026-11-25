@@ -1,5 +1,5 @@
 """Tier 1.1: calibrated auth-boundary resolver (gate maps + evidence + scoring)."""
-from patchintel import authmodel as A
+from afterpatch import authmodel as A
 
 
 def test_glob_matching():

@@ -1,6 +1,6 @@
 # Tier 2.5 — Fuzzing orchestration
 
-New module `patchintel/fuzzorch.py` + `patchintel fuzzorch`. Removes the per-target hand-work that
+New module `afterpatch/fuzzorch.py` + `afterpatch fuzzorch`. Removes the per-target hand-work that
 Shots 1/2 required by turning a ranked pre-auth entrypoint into a runnable, coverage-guided harness.
 
 ## What it does
@@ -23,9 +23,9 @@ Shots 1/2 required by turning a ranked pre-auth entrypoint into a runnable, cove
 
 ## CLI
 ```bash
-patchintel fuzzorch <repo> --out fuzz-generated --top 5            # auto-gen harnesses for top-5 pre-auth sinks
-patchintel fuzzorch <repo> --top 5 --hackerone /path/to/h1-corpus  # also seed from a HackerOne corpus
-patchintel fuzzorch --dedup-dir crashes/ --crash-db crashes.json   # dedup crash logs by ASan stack hash
+afterpatch fuzzorch <repo> --out fuzz-generated --top 5            # auto-gen harnesses for top-5 pre-auth sinks
+afterpatch fuzzorch <repo> --top 5 --hackerone /path/to/h1-corpus  # also seed from a HackerOne corpus
+afterpatch fuzzorch --dedup-dir crashes/ --crash-db crashes.json   # dedup crash logs by ASan stack hash
 ```
 
 ## Validated live

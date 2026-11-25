@@ -1,6 +1,6 @@
 # Tier 3.7 — Triage polish
 
-New module `patchintel/triage.py` + rules file `patchintel/rules/false-leads.json` + `patchintel triage`.
+New module `afterpatch/triage.py` + rules file `afterpatch/rules/false-leads.json` + `afterpatch triage`.
 
 ## 1. Confidence tiers with explicit evidence
 Every finding is classified into one of three tiers, each carrying the evidence that justifies it:
@@ -35,8 +35,8 @@ elsewhere; this adds the "someone has published an exploit for this area" signal
   ranks 254–1931, clearing the top of the list for higher-signal findings.
 
 ```bash
-patchintel triage <repo>                 # tiers + false-lead demotions
-patchintel triage <repo> --with-corpus   # also add the public-PoC/H1 corpus-match signal
+afterpatch triage <repo>                 # tiers + false-lead demotions
+afterpatch triage <repo> --with-corpus   # also add the public-PoC/H1 corpus-match signal
 ```
 
 ## Honest scope

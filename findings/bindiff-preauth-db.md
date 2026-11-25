@@ -24,7 +24,7 @@ STATIC/LOCAL only — binaries built and diffed on the box; **a lens, not a trig
 Ghidra 12.2 headless (`analyzeHeadless`, JDK 25) → Java post-script `FunctionHashExport.java`
 (per-function SHA1 over the **mnemonic sequence**, relocation/address-stable) → `diff_exports`.
 ```
-patchintel bindiff --old redis-7.4.2/.../redis-server --new redis-7.4.3/.../redis-server
+afterpatch bindiff --old redis-7.4.2/.../redis-server --new redis-7.4.3/.../redis-server
 ```
 
 ## Result — fix localized

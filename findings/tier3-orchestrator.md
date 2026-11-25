@@ -1,6 +1,6 @@
 # Tier 3.6 — Cross-repo orchestrator + dedup, diff-over-time monitor
 
-New module `patchintel/orchestrator.py` + `patchintel multiscan` / `patchintel monitor`.
+New module `afterpatch/orchestrator.py` + `afterpatch multiscan` / `afterpatch monitor`.
 
 ## Cross-repo orchestrator + dedup (`multiscan`)
 Runs a queue of `(repo, pinned-ref)` targets into ONE findings DB, deduplicated by a **normalized
@@ -16,7 +16,7 @@ file, line)` it was seen at and whether it spans multiple repos.
 across runs, so you can keep adding repos to one corpus-wide view.
 
 ```bash
-patchintel multiscan <repoA> <repoB>:<ref> ... --db findings-db.json
+afterpatch multiscan <repoA> <repoB>:<ref> ... --db findings-db.json
 ```
 
 ## Diff-over-time monitor (`monitor`)
@@ -29,7 +29,7 @@ changed**, fingerprint-based so line-shift churn is ignored:
 confirms the monitor reports exactly one NEW `os_command` sink and zero removed.
 
 ```bash
-patchintel monitor <repo> <old_ref> [new_ref=HEAD]
+afterpatch monitor <repo> <old_ref> [new_ref=HEAD]
 ```
 
 ## Honest scope

@@ -74,7 +74,7 @@ def render_markdown(target: dict, authmeta: dict, candidates: list[dict],
                     pre_auth_sample: list[dict], dep_result: dict | None = None,
                     sig_findings: list[dict] | None = None) -> str:
     L = []
-    L.append(f"# patch-intel report — {target.get('repo') or target.get('root')}")
+    L.append(f"# AfterPatch report — {target.get('repo') or target.get('root')}")
     L.append("")
     L.append(f"- **HEAD:** `{target.get('head','?')}`  |  **pinned ref:** `{target.get('ref','?')}`")
     L.append(f"- **routes analyzed:** {authmeta['total_routes']}  |  **pre-auth routes:** "
@@ -186,7 +186,7 @@ A thin harness to turn a ranked candidate into a confirmed finding, locally and 
 4. **Record** request, response, and oracle hit as machine-readable proof; never auto-escalate.
 5. Gate everything behind `--confirm-local-only` and a fixed localhost allowlist.
 
-Implemented as a stub interface (`patchintel/harness.py`); wire per-target request templates.
+Implemented as a stub interface (`afterpatch/harness.py`); wire per-target request templates.
 """.strip()
 
 

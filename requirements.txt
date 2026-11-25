@@ -2,14 +2,14 @@
 # Python stdlib + ripgrep (rg) on PATH.
 
 # Multi-language support (Go / C / Java entrypoint + sink extraction via tree-sitter).
-# Recommended: without these, patch-intel still runs but only analyzes Python targets.
+# Recommended: without these, AfterPatch still runs but only analyzes Python targets.
 tree-sitter>=0.21
 tree-sitter-python>=0.21
 tree-sitter-go>=0.21
 tree-sitter-c>=0.21
 tree-sitter-java>=0.21
 
-# Optional: offline Semgrep sink scanning (vendored ruleset in patchintel/rules/)
+# Optional: offline Semgrep sink scanning (vendored ruleset in afterpatch/rules/)
 semgrep>=1.100 ; python_version >= "3.9"
 
 # Optional: dynamic-validation harness (local-only) HTTP client

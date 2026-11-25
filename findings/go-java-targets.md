@@ -110,5 +110,5 @@ behind the (disabled) plugin system, and Tomcat's genuine deser-RCE surface is c
 by default) and gadget-dependent. The extractors are useful for **enumerating entrypoints and surfacing exec
 sinks**, but — with no auth model and noisy language sink rules — they produce *review surfaces, not
 verdicts*, and need a human auth+exec trace on every lead (as done here). The concrete sink-precision and
-custom-router fixes above are the highest-value tool improvements. Recommendation stands: treat patch-intel
+custom-router fixes above are the highest-value tool improvements. Recommendation stands: treat AfterPatch
 as the durable deliverable; a Dec-1 unauth-RCE submission is not realistically on the table from these leads.

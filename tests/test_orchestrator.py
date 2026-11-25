@@ -1,8 +1,8 @@
 """Tier 3.6: cross-repo orchestrator + dedup, diff-over-time monitor."""
 import os, subprocess
-from patchintel.orchestrator import (normalize_context, fingerprint, FindingsDB, scan_many,
+from afterpatch.orchestrator import (normalize_context, fingerprint, FindingsDB, scan_many,
                                      diff_over_time)
-from patchintel.sinks import SinkHit
+from afterpatch.sinks import SinkHit
 
 
 def test_normalize_collapses_literals():

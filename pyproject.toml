@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "patch-intel"
+name = "afterpatch"
 version = "0.1.0"
-description = "Patch-intelligence + pre-auth reachability vuln-triage tool (Zero Day Cloud oriented)"
+description = "AfterPatch: patch-intelligence + pre-auth reachability vuln-discovery tool"
 requires-python = ">=3.10"
 dependencies = [
   "tree-sitter>=0.21",
@@ -38,10 +38,10 @@ llm = ["ollama>=0.3"]
 test = ["pytest>=8.0"]
 
 [project.scripts]
-patch-intel = "patchintel.cli:main"
+afterpatch = "afterpatch.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["patchintel*"]
+include = ["afterpatch*"]
 
 [tool.setuptools.package-data]
-patchintel = ["rules/*.yml"]
+afterpatch = ["rules/*.yml", "rules/*.json"]

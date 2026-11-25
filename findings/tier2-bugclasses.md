@@ -1,6 +1,6 @@
 # Tier 2.4 — First-class bug-class detectors with reachability ranking
 
-New module `bugclasses.py` + `patchintel bugscan`. Beyond the command-exec-centric `sinks`
+New module `bugclasses.py` + `afterpatch bugscan`. Beyond the command-exec-centric `sinks`
 inventory, this emits richer, **context-aware** findings per weakness class, each ranked by
 pre-auth reachability (frontier) and **demoted when a mitigating guard is in-scope**.
 
@@ -35,9 +35,9 @@ Each finding carries `score`, `reachable_unauth`, `guard_present`, `request_tain
 
 ## CLI
 ```bash
-patchintel bugscan <repo>                      # all classes, reachability-ranked
-patchintel bugscan <repo> --bug-class ssrf     # one class
-patchintel bugscan <repo> --no-authbypass      # skip the history pass
+afterpatch bugscan <repo>                      # all classes, reachability-ranked
+afterpatch bugscan <repo> --bug-class ssrf     # one class
+afterpatch bugscan <repo> --no-authbypass      # skip the history pass
 ```
 
 ## Honest gaps

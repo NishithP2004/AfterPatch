@@ -1,7 +1,7 @@
 """Dangerous-sink inventory with route-proximity ranking.
 
 Primary engine: ripgrep (fast, always available). Optional: Semgrep with a vendored
-offline ruleset (patchintel/rules/python-sinks.yml) so it works with no network.
+offline ruleset (afterpatch/rules/python-sinks.yml) so it works with no network.
 Sinks are ranked by proximity/reachability to the PRE-AUTH route set from authmap.
 """
 from __future__ import annotations
@@ -98,7 +98,7 @@ def inventory(root: str, subdir: str = "", langs: list[str] | None = None) -> li
     """Scan for dangerous sinks across one or more languages.
 
     langs defaults to ["python"] for backward compatibility. Pass the languages detected
-    in the repo (patchintel.langs.detect_languages) for multi-language targets.
+    in the repo (afterpatch.langs.detect_languages) for multi-language targets.
     """
     base = os.path.join(root, subdir) if subdir else root
     langs = langs or ["python"]

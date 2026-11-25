@@ -1,4 +1,7 @@
-# patch-intel
+# AfterPatch
+
+> **Project name:** This project is **AfterPatch** (Python package / CLI / dist name: `afterpatch`). The on-disk repo directory is still `/workspace/zeroday-cloud/patch-intel/` for legacy reasons (the venv, editable install, and external tool paths are pinned to it); that directory name is cosmetic and unrelated to the tool name. Commands shown as `cd patch-intel` refer to that legacy directory.
+
 
 A reusable **patch-intelligence + pre-auth reachability** triage tool for vulnerability
 research. Given a target repo at a pinned version, it surfaces and ranks candidate
@@ -43,16 +46,16 @@ Optional external taint engines (not pip packages):
 # clone a target at its pinned ref FIRST (the tool never clones for you)
 git clone --depth 1 https://github.com/vllm-project/vllm && (cd vllm && git checkout <ref>)
 
-patch-intel scan ./vllm --no-github --taint builtin --out ./pintel-out
+afterpatch scan ./vllm --no-github --taint builtin --out ./pintel-out
 #   -> pintel-out/report.md  (human triage)  +  report.json (machine)
 
 # focused sub-analyses:
-patch-intel authmap ./vllm                 # pre-auth route surface (Python)
-patch-intel langscan ./vllm                # Go/C/Java/Python entrypoints + import graph
-patch-intel sigsafety ./openssh            # C signal-handler async-safety (regreSSHion class)
-patch-intel sinks ./vllm --limit 50        # dangerous-sink inventory, pre-auth ranked
-patch-intel deps ./vllm                    # dependency / supply-chain + OSV known-vulns
-patch-intel variants ./vllm                # incomplete-patch / regression findings
+afterpatch authmap ./vllm                 # pre-auth route surface (Python)
+afterpatch langscan ./vllm                # Go/C/Java/Python entrypoints + import graph
+afterpatch sigsafety ./openssh            # C signal-handler async-safety (regreSSHion class)
+afterpatch sinks ./vllm --limit 50        # dangerous-sink inventory, pre-auth ranked
+afterpatch deps ./vllm                    # dependency / supply-chain + OSV known-vulns
+afterpatch variants ./vllm                # incomplete-patch / regression findings
 ```
 
 ## Language support matrix
@@ -66,7 +69,7 @@ patch-intel variants ./vllm                # incomplete-patch / regression findi
 
 For route-less C daemons (sshd/nginx), the "externally-reachable entrypoint" is modelled as
 **functions that first touch attacker bytes** (recv/read/parse/`ngx_http_*`/`sshbuf_*` …) plus
-`main` and installed signal handlers. See `patchintel/langs/c.py` for the exact mapping.
+`main` and installed signal handlers. See `afterpatch/langs/c.py` for the exact mapping.
 
 ## Pipeline (what `scan` does)
 
@@ -84,43 +87,43 @@ For route-less C daemons (sshd/nginx), the "externally-reachable entrypoint" is 
 
 ## Real-world discovery upgrades (Tiers 1–3)
 
-Beyond the competition pipeline, patch-intel ships a layered discovery stack (`patch-intel <cmd>`):
+Beyond the competition pipeline, AfterPatch ships a layered discovery stack (`afterpatch <cmd>`):
 
 **Tier 1 — core precision**
-- **Calibrated auth boundary** (`authscore`, `patchintel/authmodel.py`) — a per-framework
+- **Calibrated auth boundary** (`authscore`, `afterpatch/authmodel.py`) — a per-framework
   middleware/filter-chain resolver compiles auth gates into a **path-glob → auth map** and turns
   `reachable_unauth` into a *calibrated score with evidence* (emits WHY): Python `add_middleware`/
   Starlette stack + router dependencies, Java Spring `SecurityConfig` fluent chains + web.xml
   `<security-constraint>`, Go middleware at `Group()`/`.Use()` resolved up the parent-receiver chain.
-- **Interprocedural summary-based taint** (`patchintel/taintsummary.py`) — per-function param→sink /
+- **Interprocedural summary-based taint** (`afterpatch/taintsummary.py`) — per-function param→sink /
   param→return summaries computed bottom-up to a fixpoint, then stitched route-entry→sink across
   calls. Measured win: vLLM went from **0** intraprocedural flows to **7** cross-function flows.
-  Custom **CodeQL** query packs (`patchintel/codeql/`) seed pre-auth entrypoints as sources.
+  Custom **CodeQL** query packs (`afterpatch/codeql/`) seed pre-auth entrypoints as sources.
 
 **Tier 2 — amplifiers**
-- **Local-LLM patch semantics** (`patchsem`, `patchintel/llm.py`) — classifies each security commit
+- **Local-LLM patch semantics** (`patchsem`, `afterpatch/llm.py`) — classifies each security commit
   (is-security / CWE / enforced-invariant / complete-vs-partial) with a **locally-run** model via the
   **Ollama SDK**, then drives a variant hunt by the inferred invariant. Model configurable (default
-  `gemma4:e2b`, `PATCHINTEL_LLM_MODEL`), host configurable (`PATCHINTEL_LLM_HOST`,
+  `gemma4:e2b`, `AFTERPATCH_LLM_MODEL`), host configurable (`AFTERPATCH_LLM_HOST`,
   default `http://localhost:11434`). **Graceful fallback** to the regex/heuristic classifier if no
   model is present — never hard-fails. All prompts/outputs stay local; nothing is sent to a remote API.
-- **First-class bug-class detectors** (`bugscan`, `patchintel/bugclasses.py`) — insecure
+- **First-class bug-class detectors** (`bugscan`, `afterpatch/bugclasses.py`) — insecure
   deserialization (pickle/`readObject`/YAML/`__reduce__`/Go gob/Ruby Marshal/.NET BinaryFormatter),
   SSRF (incl. redirect-following + validate-before-resolve bypass), SSTI (Jinja2
   `render_template_string`/Thymeleaf/Freemarker/Velocity), path-traversal/zip-slip, and auth-bypass
   (guard-removal) — each guard-aware and reachability-ranked.
-- **Fuzzing orchestration** (`fuzzorch`, `patchintel/fuzzorch.py`) — templatizes harnesses,
+- **Fuzzing orchestration** (`fuzzorch`, `afterpatch/fuzzorch.py`) — templatizes harnesses,
   auto-generates an Atheris stub from a pre-auth entrypoint + input type, emits a grammar-aware
   libFuzzer dict, seeds a corpus from project fixtures (+ optional HackerOne corpus), and dedups
   crashes by ASan stack hash linked to sink/CWE.
 
 **Tier 3 — scale & triage**
-- **Cross-repo orchestrator + dedup** (`multiscan`, `patchintel/orchestrator.py`) — a queue of
+- **Cross-repo orchestrator + dedup** (`multiscan`, `afterpatch/orchestrator.py`) — a queue of
   (repo, ref) scanned into one findings DB keyed by a **normalized-context fingerprint**, so the same
   pattern across repos collapses to one finding (Redis+vLLM: 3,755 hits → 2,109 unique, 6 cross-repo).
 - **Diff-over-time monitor** (`monitor`) — re-scan HEAD vs a last ref and surface only NEW sinks /
   REMOVED guards (fingerprint-based, ignores line churn; read-only `git worktree`).
-- **Triage polish** (`triage`, `patchintel/triage.py` + `rules/false-leads.json`) — confidence tiers
+- **Triage polish** (`triage`, `afterpatch/triage.py` + `rules/false-leads.json`) — confidence tiers
   with explicit evidence, auto-demotion of known false-leads (Fluent Bit `in_exec` by-design, vLLM
   `csrc/` kernels, guard-removed generic tokens, test/fixture code), and a corpus-match signal that
   boosts findings with a known public PoC / HackerOne report (EPSS/KEV already wired in `intel`).
@@ -130,8 +133,8 @@ Beyond the competition pipeline, patch-intel ships a layered discovery stack (`p
 pip install -e '.[llm]'
 curl -fsSL https://ollama.com/install.sh | sh    # install the server
 ollama serve &                                   # start it (localhost:11434)
-ollama pull gemma4:e2b                            # or set PATCHINTEL_LLM_MODEL to a tag you have
-patch-intel patchsem <repo> --variants
+ollama pull gemma4:e2b                            # or set AFTERPATCH_LLM_MODEL to a tag you have
+afterpatch patchsem <repo> --variants
 ```
 If the configured model isn't pulled, `patchsem` logs it and falls back to heuristics automatically.
 

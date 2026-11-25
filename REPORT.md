@@ -1,6 +1,6 @@
-# patch-intel — build & validation report (phases B–D)
+# AfterPatch — build & validation report (phases B–D)
 
-Tool: `patch-intel` (this repo). All analysis **static and local**; the only network used was
+Tool: `afterpatch` (this repo). All analysis **static and local**; the only network used was
 cloning target repos and OSV/GitHub-advisory lookups. No live systems were touched, no
 exploitation attempted, nothing was pushed, nobody was contacted. Times are Asia/Calcutta (IST).
 
@@ -8,7 +8,7 @@ exploitation attempted, nothing was pushed, nobody was contacted. Times are Asia
 
 ## Phase A — tree-sitter multi-language core (summary)
 
-Refactored extraction onto tree-sitter. New `patchintel/ts.py` loader + `patchintel/langs/`
+Refactored extraction onto tree-sitter. New `afterpatch/ts.py` loader + `afterpatch/langs/`
 (Go, C, Java, Python-adapter) emit a common `Entrypoint` + import/include graph; per-language
 sink rule sets in `sinks.py`; `langscan` CLI. Python keeps its stdlib-AST wrapper-aware auth
 mapper (superior to a tree-sitter pass). Grammars install via pip (`tree-sitter-{python,go,c,java}`).
@@ -136,7 +136,7 @@ anything. Win condition = **0-click unauthenticated RCE**.
 - **Product README** — install, quickstart, per-language support matrix, CLI reference, output
   format, honest limitations.
 - **Clean install verified** — `pip install -e .` from a fresh venv pulls tree-sitter grammars,
-  the `patch-intel` console script works, all four grammars load.
+  the `afterpatch` console script works, all four grammars load.
 
 ---
 
@@ -147,13 +147,13 @@ cd patch-intel && python3 -m venv .venv && . .venv/bin/activate && pip install -
 PYTHONPATH=. python3 -m pytest -q                               # Phase B (9 passed)
 
 # Phase C backtests (clone, checkout FIX~1, run blind):
-#   openssh  81c1099~1 : patch-intel sigsafety ./openssh        # HIT (rank #1-2)
-#   nginx    7199ebc~1 : patch-intel langscan ./nginx --lang c  # PARTIAL (resolver.c flagged)
-#   php-src  fc4973f~1 : patch-intel langscan ./php-src --lang c # PARTIAL (cgi_main.c flagged)
+#   openssh  81c1099~1 : afterpatch sigsafety ./openssh        # HIT (rank #1-2)
+#   nginx    7199ebc~1 : afterpatch langscan ./nginx --lang c  # PARTIAL (resolver.c flagged)
+#   php-src  fc4973f~1 : afterpatch langscan ./php-src --lang c # PARTIAL (cgi_main.c flagged)
 
 # Phase D:
-patch-intel scan ./vllm    --no-github --taint builtin --no-deps --out ./vllm-out
-patch-intel scan ./airflow --no-github --taint builtin --no-deps --out ./airflow-out
-patch-intel sigsafety ./fluent-bit
-patch-intel langscan ./prometheus --lang go
+afterpatch scan ./vllm    --no-github --taint builtin --no-deps --out ./vllm-out
+afterpatch scan ./airflow --no-github --taint builtin --no-deps --out ./airflow-out
+afterpatch sigsafety ./fluent-bit
+afterpatch langscan ./prometheus --lang go
 ```

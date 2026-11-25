@@ -1,7 +1,7 @@
-/** Reads patch-intel's generated pre-auth entrypoint list (file:function) as CodeQL sources. */
+/** Reads AfterPatch's generated pre-auth entrypoint list (file:function) as CodeQL sources. */
 import python
 
-/** Holds if `f` is an entrypoint patch-intel classified PRE-AUTH (from preauth-sources.yml). */
+/** Holds if `f` is an entrypoint AfterPatch classified PRE-AUTH (from preauth-sources.yml). */
 predicate isPreauthEntrypoint(Function f) {
   exists(string file, string name |
     preauthSourceRow(file, name) and

@@ -226,7 +226,7 @@ def write_preauth_sources(route_verdicts, out_path: str) -> int:
     rows = sorted(set(rows))
     body = ["extensions:",
             "  - addsTo:",
-            "      pack: patchintel/preauth-queries",
+            "      pack: afterpatch/preauth-queries",
             "      extensible: preauthSourceRow",
             "    data:"]
     for f, h in rows:

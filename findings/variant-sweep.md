@@ -1,8 +1,8 @@
 # Commit-history variant sweep — ranked candidates & honest go/no-go
 
-**What this is:** the patch-intel variant/incomplete-patch/regression detector
+**What this is:** the AfterPatch variant/incomplete-patch/regression detector
 (`patchdiff.py` + `corpus.py`) run across each target's **full security-fix history** (not a
-single release checkout), via `patchintel histsweep`. Classes surfaced: `silent_fix`,
+single release checkout), via `afterpatch histsweep`. Classes surfaced: `silent_fix`,
 `incomplete_patch`, `unbackported_variant`, `reintroduced_invariant` (the regreSSHion class).
 Ranked by (a) default pre-auth reachability and (b) closeness to a confirmed prior unauth RCE.
 
@@ -90,6 +90,6 @@ pointing `bindiff` at a *pre-auth* DB protocol fix (see `bindiff-redis.md`).
 ## Reproduce
 ```bash
 cd patch-intel && . .venv/bin/activate && export PYTHONPATH=.
-python -m patchintel.cli histsweep /workspace/zeroday-cloud/targets/airflow --no-github --max-commits 250
+python -m afterpatch.cli histsweep /workspace/zeroday-cloud/targets/airflow --no-github --max-commits 250
 # (targets: targets/{airflow,vllm,fluent-bit,tomcat,redis}; backtests/{nginx,openssh,php-src})
 ```

@@ -1,8 +1,8 @@
-name: patchintel/preauth-queries
+name: afterpatch/preauth-queries
 version: 0.0.1
 dependencies:
   codeql/python-all: "*"
-# Custom query pack: fuse patch-intel's pre-auth auth-boundary differentiator with CodeQL
+# Custom query pack: fuse AfterPatch's pre-auth auth-boundary differentiator with CodeQL
 # dataflow by seeding OUR pre-auth entrypoints as taint SOURCES (not CodeQL's generic
 # RemoteFlowSource alone). The source set is injected via a generated data-extension
-# (preauth-sources.yml) written by patchintel.taint.CodeQLEngine.write_preauth_sources().
+# (preauth-sources.yml) written by afterpatch.taint.CodeQLEngine.write_preauth_sources().

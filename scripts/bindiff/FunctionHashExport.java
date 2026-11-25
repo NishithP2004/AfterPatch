@@ -2,7 +2,7 @@
 // Exports a relocation-stable per-function hash = SHA1 of the body's instruction-mnemonic
 // sequence (operands/addresses excluded, so the hash is stable across layout changes). A
 // function whose hash differs between two builds is a changed function -> silent-fix candidate.
-//@category patch-intel
+//@category AfterPatch
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;

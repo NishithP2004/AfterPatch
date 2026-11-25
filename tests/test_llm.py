@@ -1,6 +1,6 @@
 """Tier 2.3: local-LLM patch-semantics inference (mock classifier; no live model needed)."""
-from patchintel.llm import PatchClassifier, LLMConfig, invariant_guided_variants, _parse_json, _invariant_tokens
-from patchintel.sinks import SinkHit
+from afterpatch.llm import PatchClassifier, LLMConfig, invariant_guided_variants, _parse_json, _invariant_tokens
+from afterpatch.sinks import SinkHit
 
 
 def test_fallback_without_model():

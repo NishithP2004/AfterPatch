@@ -1,7 +1,7 @@
 # Ghidra-headless BinDiff — Redis 7.4.1 (unpatched) vs 7.4.2 (patched)
 
 **Pipeline proof for the memory-safety / database-target lens.** Given a patched vs unpatched
-build of a binary target, `patchintel bindiff` runs Ghidra `analyzeHeadless` on both and diffs
+build of a binary target, `afterpatch bindiff` runs Ghidra `analyzeHeadless` on both and diffs
 per-function **instruction-mnemonic-sequence hashes** to localize the functions a release changed
 — i.e. where the silent fix is. This is a BinDiff-equivalent that is reliably scriptable headless
 with stock Ghidra (no BinDiff plugin / BSim server needed).
@@ -58,7 +58,7 @@ command parsing, cluster bus) and diff those functions instead.
 ```bash
 cd patch-intel && . .venv/bin/activate && export PYTHONPATH=.
 # (binaries built under /workspace/zeroday-cloud/bindiff-build/redis-7.4.{1,2}/src/redis-server)
-python -m patchintel.cli bindiff \
+python -m afterpatch.cli bindiff \
   --old /workspace/zeroday-cloud/bindiff-build/redis-7.4.1/src/redis-server \
   --new /workspace/zeroday-cloud/bindiff-build/redis-7.4.2/src/redis-server \
   --limit 60

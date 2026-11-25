@@ -2,7 +2,7 @@
 
 Three layers on top of the ranked findings:
   1. CONFIDENCE TIERS with explicit evidence: proven-flow | frontier-file-only | regex-only.
-  2. KNOWN-FALSE-LEAD auto-demotions (patchintel/rules/false-leads.json): recurring non-bugs
+  2. KNOWN-FALSE-LEAD auto-demotions (afterpatch/rules/false-leads.json): recurring non-bugs
      (Fluent Bit in_exec by-design, guard-removed generic tokens, vLLM csrc/ C-kernel over-flag,
      test/fixture code) are demoted with a stated reason so they stop crowding the top.
   3. CORPUS-MATCH signal: boost a finding whose file/sink matches a known public PoC / HackerOne

@@ -1,6 +1,6 @@
 """Tier 2.5: fuzzing orchestration - harness gen, seed corpus, grammar dict, ASan crash dedup."""
 import os
-from patchintel.fuzzorch import (HarnessSpec, generate_harness, grammar_dict, seed_corpus,
+from afterpatch.fuzzorch import (HarnessSpec, generate_harness, grammar_dict, seed_corpus,
                                  crash_signature, CrashDB, orchestrate)
 
 

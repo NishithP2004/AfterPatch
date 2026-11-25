@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import pytest
 
-from patchintel import histsweep
+from afterpatch import histsweep
 
 
 def _run(cwd, *a):

@@ -1,7 +1,7 @@
 """Localhost validation harness: safety guards (offline; no container pulled)."""
 import os
 import pytest
-from patchintel import harness
+from afterpatch import harness
 
 
 def test_default_off_refuses():

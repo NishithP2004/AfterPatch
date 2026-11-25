@@ -1,7 +1,7 @@
 """Synthetic supply-chain unit test: typosquat + install-time exec + known-vuln pin +
 vendored-dep sink + phantom/unused import detection. Offline-safe (use_osv=False)."""
 import os, tempfile, textwrap
-from patchintel import deps
+from afterpatch import deps
 
 
 def _write(root, rel, content):
@@ -68,7 +68,7 @@ if __name__ == "__main__":
 def test_crosslink_reachability():
     """A vulnerable dep imported by a pre-auth route file ranks above one imported elsewhere."""
     import os, tempfile
-    from patchintel import deps
+    from afterpatch import deps
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "app"))
         # pre-auth route file imports 'jinja2'; a util file imports 'pillow'

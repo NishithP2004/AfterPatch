@@ -1,5 +1,5 @@
 """Tier 3.7: triage polish - confidence tiers, false-lead demotions, corpus-match signal."""
-from patchintel.triage import (confidence_tier, apply_false_leads, corpus_match_signal,
+from afterpatch.triage import (confidence_tier, apply_false_leads, corpus_match_signal,
                               _corpus_index, triage, load_false_leads,
                               PROVEN_FLOW, FRONTIER_ONLY, REGEX_ONLY)
 

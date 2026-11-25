@@ -4,6 +4,13 @@ tree-sitter-go>=0.21
 tree-sitter-c>=0.21
 tree-sitter-java>=0.21
 
+[fuzz]
+atheris>=3.1
+httptools>=0.6
+h11>=0.14
+python-multipart>=0.0.9
+starlette>=0.37
+
 [harness]
 httpx>=0.27
 
@@ -13,6 +20,9 @@ tree-sitter-python>=0.21
 tree-sitter-go>=0.21
 tree-sitter-c>=0.21
 tree-sitter-java>=0.21
+
+[llm]
+ollama>=0.3
 
 [semgrep]
 semgrep>=1.100

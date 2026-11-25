@@ -16,14 +16,14 @@ pre-auth bug on the real attack surface of the FastAPI Zero Day Cloud target.
 ```bash
 cd patch-intel && . .venv/bin/activate && export PYTHONPATH=.
 # via CLI (time budget)
-python -m patchintel.cli fuzz h11 --max-total-time 120
-python -m patchintel.cli fuzz multipart --max-total-time 300
+python -m afterpatch.cli fuzz h11 --max-total-time 120
+python -m afterpatch.cli fuzz multipart --max-total-time 300
 # or directly (libFuzzer flags pass through)
 python tests/fuzz/fuzz_h11.py -max_total_time=120 tests/fuzz/corpus_h11
 # fixed iteration count
-python -m patchintel.cli fuzz starlette --runs 200000
+python -m afterpatch.cli fuzz starlette --runs 200000
 # enumerate harnesses + atheris availability
-python -m patchintel.cli fuzz --list
+python -m afterpatch.cli fuzz --list
 ```
 
 Seed corpora live in `corpus_*/` (valid HTTP requests / multipart bodies). A crash writes a

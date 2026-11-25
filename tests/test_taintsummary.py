@@ -1,7 +1,7 @@
 """Tier 1.2: summary-based interprocedural taint."""
 import os, textwrap
-from patchintel.taintsummary import SummaryTaintEngine
-from patchintel.sinks import SinkHit
+from afterpatch.taintsummary import SummaryTaintEngine
+from afterpatch.sinks import SinkHit
 
 
 def _write(tmp, rel, code):
@@ -54,7 +54,7 @@ def test_summary_param_to_sink(tmp_path):
 
 
 def test_codeql_preauth_seed_generator(tmp_path):
-    from patchintel import taint
+    from afterpatch import taint
     out = tmp_path / "preauth-sources.yml"
     rows = [{"file": "pkg/api.py", "handler": "serve", "pre_auth": True},
             {"file": "pkg/admin.py", "handler": "adm", "pre_auth": False}]

@@ -35,7 +35,7 @@ none appear on the official 2026 list — not eligible, not scanned). No eligibl
 FastAPI `0.165.0`; Starlette `63d868e`; python-multipart `c725db3`; Uvicorn `27ec37f`; Pydantic `2b555b7`
 (pydantic-core is a separate **Rust** crate — see tool gap).
 
-### Results (patch-intel authmap + sinks across all 5 eligible repos)
+### Results (afterpatch authmap + sinks across all 5 eligible repos)
 | repo | routes/pre-auth | hi-value sinks (non-test) | verdict |
 |------|-----------------|---------------------------|---------|
 | fastapi 0.165.0 | 466 / 440 | 2 (optional ujson/orjson `import_module`, fixed names) | all 440 pre-auth are in `docs_src/` doc examples; **0 routes in the shippable `fastapi/` package** — pure scan artifact |
@@ -59,7 +59,7 @@ These are parser/memory/deser internals — a **fuzzing + deep-manual** game, no
 
 ## 3. Tool gap (as requested)
 
-patch-intel's methodology (Python-AST wrapper-aware pre-auth route→sink/taint) **does not fit the
+AfterPatch's methodology (Python-AST wrapper-aware pre-auth route→sink/taint) **does not fit the
 FastAPI target**:
 - The target has no meaningful application route/auth surface (the app is a 3-endpoint stub); the bug
   must be in framework request-parsing internals the tool doesn't model.
@@ -84,7 +84,7 @@ There are **no new pre-auth RCE candidates** from this sweep. Across all four Py
 ## 5. Overall read (honest)
 
 The official 2026 list has only **four Python targets, and all four are now exhausted** for
-patch-intel's route→sink pre-auth methodology — none yields a static-analysis-led unauth RCE
+AfterPatch's route→sink pre-auth methodology — none yields a static-analysis-led unauth RCE
 candidate worth exploit-dev before Dec 1. The remaining 21 targets are C/C++ (nginx $300k, apache2,
 envoy, fluentbit, the DBs, kernel, firecracker), Go (grafana, prometheus, kubelet, k8s api,
 containerd), Rust-adjacent, Java (springboot, tomcat), PHP (wordpress), or JS (react, nextjs) — i.e.
@@ -94,6 +94,6 @@ memory-safety / fuzzing / different-language games, not where this tool's edge l
 honest paths forward: (a) if staying on FastAPI, build a **fuzzing harness** for the multipart/JSON/
 HTTP request path (python-multipart + Starlette formparsers + httptools) and a variant/silent-fix
 watcher on those repos — the tool can host the watcher but not find the bug; or (b) accept that a
-Dec-1 unauth-RCE submission is unlikely from the Python targets and treat patch-intel itself as the
+Dec-1 unauth-RCE submission is unlikely from the Python targets and treat AfterPatch itself as the
 durable deliverable. Do not sink exploit-dev hours into any current lead expecting it to clear the
 unauth bar.

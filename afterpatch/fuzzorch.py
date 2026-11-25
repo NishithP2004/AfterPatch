@@ -43,7 +43,7 @@ _DECODE = {
 }
 
 _TEMPLATE = '''#!/usr/bin/env python3
-"""AUTO-GENERATED pre-auth fuzz harness (patchintel fuzzorch).
+"""AUTO-GENERATED pre-auth fuzz harness (afterpatch fuzzorch).
 
 Target entrypoint : {module}.{callable}
 Input type        : {input_type}

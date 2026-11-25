@@ -92,7 +92,7 @@ def from_github_advisories(root: str, slug: str | None = None, timeout: int = 20
         return []
     url = f"https://api.github.com/repos/{slug}/security-advisories?per_page=100&state=published"
     req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json",
-                                               "User-Agent": "patch-intel"})
+                                               "User-Agent": "afterpatch"})
     tok = os.environ.get("GITHUB_TOKEN")
     if tok:
         req.add_header("Authorization", f"Bearer {tok}")

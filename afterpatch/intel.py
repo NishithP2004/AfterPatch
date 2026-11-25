@@ -24,7 +24,7 @@ KEV_URL = ("https://www.cisa.gov/sites/default/files/feeds/"
 HEXBRAIN = "https://hexbrainai.com"
 
 CACHE_DIR = os.environ.get("PINTEL_CACHE", "/tmp/pintel-intel-cache")
-_UA = {"User-Agent": "patch-intel/intel (research; static analysis)"}
+_UA = {"User-Agent": "afterpatch/intel (research; static analysis)"}
 
 # our sink classes -> HexBrain weakness-class slug
 SINK_TO_HBCLASS = {

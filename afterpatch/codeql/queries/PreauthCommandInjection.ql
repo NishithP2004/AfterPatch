@@ -1,9 +1,9 @@
 /**
- * @name Command injection reachable from a patch-intel pre-auth entrypoint
- * @description Flow from a function patch-intel marked PRE-AUTH to an os-command sink.
+ * @name Command injection reachable from a AfterPatch pre-auth entrypoint
+ * @description Flow from a function AfterPatch marked PRE-AUTH to an os-command sink.
  * @kind path-problem
  * @problem.severity error
- * @id patchintel/preauth-command-injection
+ * @id afterpatch/preauth-command-injection
  * @tags security external/cwe/cwe-078
  */
 import python
@@ -14,7 +14,7 @@ import PreauthSources
 
 module Cfg implements DataFlow::ConfigSig {
   predicate isSource(DataFlow::Node n) {
-    // seed: parameters of functions patch-intel flagged pre-auth (preauth-sources.yml)
+    // seed: parameters of functions AfterPatch flagged pre-auth (preauth-sources.yml)
     exists(Function f | isPreauthEntrypoint(f) and n.(DataFlow::ParameterNode).getScope() = f)
   }
   predicate isSink(DataFlow::Node n) { n = any(SystemCommandExecution e).getCommand() }

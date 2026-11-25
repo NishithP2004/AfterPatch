@@ -2,7 +2,7 @@
 import json
 import pytest
 
-from patchintel import intel
+from afterpatch import intel
 
 
 def test_enrich_offline_is_safe():
@@ -52,7 +52,7 @@ def test_hexbrain_parse(monkeypatch):
 
 
 def test_crosslink_folds_exploit_priority(tmp_path, monkeypatch):
-    from patchintel import deps
+    from afterpatch import deps
     # a target file that imports the vulnerable dist from a pre-auth file
     (tmp_path / "api.py").write_text("import requests\n")
     monkeypatch.setattr(intel, "fetch_epss", lambda cves, **k: {"CVE-2023-9": {"epss": 0.9, "percentile": 0.99}})

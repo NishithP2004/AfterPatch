@@ -33,7 +33,7 @@ comparison (`legacy_tristate` in `authscore`, `legacy=` arg to `authmodel.score`
 Every entrypoint now carries `auth: {verdict, score, method, evidence[]}`.
 
 ## Validation (before vs after)
-Measured with `patchintel langscan` / `authscore` on the cloned targets:
+Measured with `afterpatch langscan` / `authscore` on the cloned targets:
 - **Tomcat (Java, 92 entrypoints):** the resolver found **16 gate-map entries** (bundled webapp
   SecurityConfig/web.xml). Calibrated verdicts: 8 pre-auth (the Coyote `request_parser`
   container entries — correctly high-confidence pre-auth *with evidence*), 84 unknown. No
@@ -58,6 +58,6 @@ Measured with `patchintel langscan` / `authscore` on the cloned targets:
 
 ## CLI
 ```bash
-patchintel authscore <repo>            # gate map + non-gated entrypoints, scored, with evidence
-patchintel authscore <repo> --all      # include gated entrypoints too
+afterpatch authscore <repo>            # gate map + non-gated entrypoints, scored, with evidence
+afterpatch authscore <repo> --all      # include gated entrypoints too
 ```

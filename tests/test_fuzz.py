@@ -1,6 +1,6 @@
 """Fuzz harness registry + a short real Atheris run (h11, pure-Python)."""
 import pytest
-from patchintel import fuzz
+from afterpatch import fuzz
 
 
 def test_registry():

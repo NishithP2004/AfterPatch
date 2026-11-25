@@ -10,7 +10,7 @@ invariant) instead of brittle commit-subject regex.
 
 Local-only: all prompts/outputs stay on the box via an Ollama server (default
 http://localhost:11434). Model is CONFIGURABLE (default `gemma4:e2b`, per Nishith) via config or
-`PATCHINTEL_LLM_MODEL`; host via `PATCHINTEL_LLM_HOST`. If the model is not pulled / the tag does
+`AFTERPATCH_LLM_MODEL` (legacy `PATCHINTEL_LLM_MODEL` still read as fallback); host via `AFTERPATCH_LLM_HOST` (legacy `PATCHINTEL_LLM_HOST` fallback). If the model is not pulled / the tag does
 not exist, we DO NOT hard-fail: `available()` returns False and callers fall back to the existing
 regex/heuristic path. Never sends code to any remote API.
 """
@@ -26,8 +26,8 @@ DEFAULT_HOST = "http://localhost:11434"
 
 @dataclass(slots=True)
 class LLMConfig:
-    model: str = field(default_factory=lambda: os.environ.get("PATCHINTEL_LLM_MODEL", DEFAULT_MODEL))
-    host: str = field(default_factory=lambda: os.environ.get("PATCHINTEL_LLM_HOST", DEFAULT_HOST))
+    model: str = field(default_factory=lambda: os.environ.get("AFTERPATCH_LLM_MODEL") or os.environ.get("PATCHINTEL_LLM_MODEL") or DEFAULT_MODEL)
+    host: str = field(default_factory=lambda: os.environ.get("AFTERPATCH_LLM_HOST") or os.environ.get("PATCHINTEL_LLM_HOST") or DEFAULT_HOST)
     enabled: bool = True
     timeout: int = 60
 

@@ -49,9 +49,9 @@ on llhttp and a `cargo fuzz` harness on pydantic-core — a multi-day effort, no
 ## Reproduce
 ```bash
 cd patch-intel && . .venv/bin/activate && export PYTHONPATH=.
-python -m patchintel.cli fuzz --list
-python -m patchintel.cli fuzz h11        --max-total-time 300
-python -m patchintel.cli fuzz multipart  --max-total-time 300
-python -m patchintel.cli fuzz starlette  --max-total-time 300
-python -m patchintel.cli fuzz httptools  --max-total-time 300   # blind (C ext)
+python -m afterpatch.cli fuzz --list
+python -m afterpatch.cli fuzz h11        --max-total-time 300
+python -m afterpatch.cli fuzz multipart  --max-total-time 300
+python -m afterpatch.cli fuzz starlette  --max-total-time 300
+python -m afterpatch.cli fuzz httptools  --max-total-time 300   # blind (C ext)
 ```

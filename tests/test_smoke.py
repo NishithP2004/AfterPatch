@@ -5,7 +5,7 @@ Requires /workspace/zeroday-cloud/litellm-scan/litellm to exist (the earlier clo
 Skips gracefully if absent. Uses the builtin taint engine (no network, no CodeQL build).
 """
 import os
-from patchintel import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint, report as report_mod
+from afterpatch import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint, report as report_mod
 
 LITELLM = "/workspace/zeroday-cloud/litellm-scan/litellm"
 PROXY = os.path.join(LITELLM, "litellm", "proxy")

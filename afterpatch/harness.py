@@ -146,7 +146,7 @@ class LocalValidator:
         if not is_local_only(url):
             raise RuntimeError("refused: probe target is not localhost")
         data = None
-        headers = {"User-Agent": "patch-intel-harness/benign"}
+        headers = {"User-Agent": "afterpatch-harness/benign"}
         if verb in ("POST", "PUT", "PATCH"):
             data = json.dumps({"probe": marker}).encode()
             headers["Content-Type"] = "application/json"

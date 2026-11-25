@@ -41,8 +41,8 @@ class AuthConfig:
 @dataclass(slots=True)
 class LLMConfig:
     """Local-LLM (Ollama) config for patch-semantics inference. All local; never a remote API."""
-    model: str = field(default_factory=lambda: os.environ.get("PATCHINTEL_LLM_MODEL", "gemma4:e2b"))
-    host: str = field(default_factory=lambda: os.environ.get("PATCHINTEL_LLM_HOST", "http://localhost:11434"))
+    model: str = field(default_factory=lambda: os.environ.get("AFTERPATCH_LLM_MODEL") or os.environ.get("PATCHINTEL_LLM_MODEL") or "gemma4:e2b")
+    host: str = field(default_factory=lambda: os.environ.get("AFTERPATCH_LLM_HOST") or os.environ.get("PATCHINTEL_LLM_HOST") or "http://localhost:11434")
     enabled: bool = True
 
 
