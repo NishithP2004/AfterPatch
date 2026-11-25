@@ -33,6 +33,8 @@ fuzz = [
   "python-multipart>=0.0.9",
   "starlette>=0.37",
 ]
+# local LLM patch-semantics inference via Ollama (optional; graceful fallback if absent)
+llm = ["ollama>=0.3"]
 test = ["pytest>=8.0"]
 
 [project.scripts]

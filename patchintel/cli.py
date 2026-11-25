@@ -19,6 +19,7 @@ from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, tain
 from .langs import detect_languages
 from . import authmodel as authmodel_mod
 from . import bugclasses as bugclasses_mod
+from . import llm as llm_mod
 
 
 def _ref(root: str) -> str:
@@ -177,6 +178,28 @@ def cmd_bugscan(args):
     print(report_mod.to_json(findings[: args.limit]))
 
 
+def cmd_patchsem(args):
+    """Tier 2: local-LLM patch-semantics inference (is-security / CWE / invariant / complete),
+    then invariant-guided variant hunt. Falls back to heuristics if no local model is present."""
+    from .config import LLMConfig
+    cfg = LLMConfig()
+    if args.model:
+        cfg.model = args.model
+    if args.host:
+        cfg.host = args.host
+    classifier = llm_mod.PatchClassifier(llm_mod.LLMConfig(model=cfg.model, host=cfg.host))
+    live = classifier.available()
+    c = corpus_mod.build(args.repo, max_commits=args.max_commits, use_github=False)
+    classified = llm_mod.classify_corpus(c, args.repo, classifier, max_commits=args.max_commits)
+    out = {"llm_live": live, "model": cfg.model, "host": cfg.host,
+           "classifier_source": "llm" if live else "heuristic-fallback",
+           "classified": classified[: args.limit]}
+    if args.variants:
+        hits = sinks_mod.inventory(args.repo, langs=sorted(detect_languages(args.repo)) or ["python"])
+        out["invariant_variants"] = llm_mod.invariant_guided_variants(args.repo, classified, hits)[: args.limit]
+    print(report_mod.to_json(out))
+
+
 def cmd_sigsafety(args):
     findings = sigsafety_mod.analyze(args.repo)
     print(report_mod.to_json(findings[: args.limit]))
@@ -302,6 +325,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--limit", type=int, default=6)
     sp.add_argument("--offline", action="store_true", help="no network; return stable empty/zero shape")
     sp.set_defaults(func=cmd_intel)
+
+    sp = sub.add_parser("patchsem")
+    sp.add_argument("repo", help="path to the target repo (with history)")
+    sp.add_argument("--model", default=None, help="Ollama model (default gemma4:e2b / $PATCHINTEL_LLM_MODEL)")
+    sp.add_argument("--host", default=None, help="Ollama host (default http://localhost:11434 / $PATCHINTEL_LLM_HOST)")
+    sp.add_argument("--max-commits", type=int, default=40)
+    sp.add_argument("--variants", action="store_true", help="also run the invariant-guided variant hunt")
+    sp.add_argument("--limit", type=int, default=40)
+    sp.set_defaults(func=cmd_patchsem)
 
     sp = sub.add_parser("bugscan")
     sp.add_argument("repo", help="path to the target repo")

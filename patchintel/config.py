@@ -1,5 +1,6 @@
 """Shared config + small helpers used across modules."""
 from __future__ import annotations
+import os
 import re
 from dataclasses import dataclass, field
 from typing import Final
@@ -35,6 +36,14 @@ class AuthConfig:
 
     def compile(self) -> list[re.Pattern[str]]:
         return [re.compile(p, re.IGNORECASE) for p in self.auth_patterns]
+
+
+@dataclass(slots=True)
+class LLMConfig:
+    """Local-LLM (Ollama) config for patch-semantics inference. All local; never a remote API."""
+    model: str = field(default_factory=lambda: os.environ.get("PATCHINTEL_LLM_MODEL", "gemma4:e2b"))
+    host: str = field(default_factory=lambda: os.environ.get("PATCHINTEL_LLM_HOST", "http://localhost:11434"))
+    enabled: bool = True
 
 
 def last_name(node_name: str) -> str:
