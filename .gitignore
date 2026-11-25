@@ -13,3 +13,14 @@ pintel-out/
 crash-*
 tests/fuzz/crash-*
 *.profraw
+# fuzz corpus: keep only named seeds, ignore libFuzzer-generated units
+tests/fuzz/corpus_httptools/*
+tests/fuzz/corpus_h11/*
+tests/fuzz/corpus_multipart/*
+tests/fuzz/corpus_starlette/*
+!tests/fuzz/corpus_httptools/seed_*
+!tests/fuzz/corpus_h11/seed_*
+!tests/fuzz/corpus_multipart/seed_*
+!tests/fuzz/corpus_starlette/seed_*
+tests/fuzz/slow-unit-*
+tests/fuzz/runlogs/

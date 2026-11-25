@@ -57,7 +57,10 @@ def _diff_sinks(diff: str) -> list[str]:
 
 
 def from_git(root: str, max_commits: int = 400) -> list[CorpusEntry]:
-    log = _git(root, "log", f"-n{max_commits*4}", "--pretty=format:%H%x1f%s")
+    # Scan the FULL commit log for security-shaped subjects (one cheap call), but cap the
+    # EXPENSIVE per-commit `git show` diff parse at max_commits. This lets a history sweep reach
+    # old security fixes in large repos (e.g. Airflow ~43k commits) without a show per commit.
+    log = _git(root, "log", "--pretty=format:%H%x1f%s", timeout=300)
     entries: list[CorpusEntry] = []
     count = 0
     for line in log.splitlines():

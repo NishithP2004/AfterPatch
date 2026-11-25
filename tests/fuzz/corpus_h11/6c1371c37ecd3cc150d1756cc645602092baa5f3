@@ -1,4 +1,0 @@
-GET /t1 HTTP/1.1
-Host:l
-Content-Length: 5
-

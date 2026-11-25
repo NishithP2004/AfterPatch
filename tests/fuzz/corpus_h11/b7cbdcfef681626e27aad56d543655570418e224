@@ -1,5 +1,0 @@
-GET / HTTP/0.1
-Hot: x
-Transfer-Encoding: chunked
-
-6GGGT

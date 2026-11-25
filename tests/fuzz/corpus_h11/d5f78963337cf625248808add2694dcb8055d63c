@@ -1,6 +1,0 @@
-POST /submit HTTP/1.1
-Hopt: x
-Content-Type:ppcaal ition/json
-Coength: 13
-
-{"a":"Úcdef"}

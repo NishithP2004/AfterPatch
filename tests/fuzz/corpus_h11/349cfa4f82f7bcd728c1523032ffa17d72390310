@@ -1,5 +1,0 @@
-GET / HTTP/0.1
-Host:
-Transfer-Encoding: chunked
-
-8

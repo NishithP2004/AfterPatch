@@ -1,7 +1,0 @@
-T P HTTP/1.2
-Transfer-Encoding:chunked
-
-5
-hello
-5
-
