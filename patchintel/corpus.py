@@ -108,14 +108,31 @@ def from_github_advisories(root: str, slug: str | None = None, timeout: int = 20
     return entries
 
 
-def build(root: str, max_commits: int = 400, use_github: bool = True) -> dict:
+def from_hexbrain(weakness_classes, per_class: int = 6, use_network: bool = True) -> list[dict]:
+    """HexBrain corpus arm (open data, no key): real-world discovery narratives for a set of
+    weakness classes, behind the same pluggable interface as from_git/from_github_advisories.
+
+    Returns CorpusEntry-shaped dicts (source="hexbrain"). Degrades to [] offline. Accepts our
+    sink_type names or HexBrain class slugs.
+    """
+    from . import intel
+    out: list[dict] = []
+    for wc in (weakness_classes or []):
+        out += intel.from_hexbrain(vuln_class=wc, limit=per_class, use_network=use_network)
+    return out
+
+
+def build(root: str, max_commits: int = 400, use_github: bool = True,
+          hexbrain_classes=None, use_network: bool = True) -> dict:
     git_entries = from_git(root, max_commits=max_commits)
-    gh_entries = from_github_advisories(root) if use_github else []
+    gh_entries = from_github_advisories(root) if (use_github and use_network) else []
+    hb = from_hexbrain(hexbrain_classes, use_network=use_network) if hexbrain_classes else []
     return {
         "repo": _repo_slug(root),
         "head": _git(root, "rev-parse", "HEAD").strip()[:12],
         "git_security_commits": [asdict(e) for e in git_entries],
         "github_advisories": [asdict(e) for e in gh_entries],
+        "hexbrain_narratives": hb,
         "has_security_md": any(os.path.exists(os.path.join(root, p))
                                for p in ("SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md")),
     }

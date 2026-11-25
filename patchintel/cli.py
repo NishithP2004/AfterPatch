@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 from .config import AuthConfig
-from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod
+from . import authmap, corpus as corpus_mod, sinks as sinks_mod, patchdiff, taint as taint_mod, report as report_mod, deps as deps_mod, langscan as langscan_mod, sigsafety as sigsafety_mod, histsweep as histsweep_mod, intel as intel_mod
 from .langs import detect_languages
 
 
@@ -157,6 +157,17 @@ def cmd_histsweep(args):
     print(report_mod.to_json(r))
 
 
+def cmd_intel(args):
+    out = {}
+    if args.cve:
+        out["cves"] = intel_mod.enrich_cves(list(args.cve), use_network=not args.offline)
+    if args.hexbrain_class:
+        out["hexbrain"] = {wc: intel_mod.from_hexbrain(vuln_class=wc, limit=args.limit,
+                                                       use_network=not args.offline)
+                           for wc in args.hexbrain_class}
+    print(report_mod.to_json(out))
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="patch-intel", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -197,6 +208,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--no-github", action="store_true", help="skip GitHub advisory lookup (offline)")
     sp.add_argument("--limit", type=int, default=200)
     sp.set_defaults(func=cmd_histsweep)
+
+    sp = sub.add_parser("intel")
+    sp.add_argument("--cve", action="append", help="CVE id to score via EPSS + CISA-KEV (repeatable)")
+    sp.add_argument("--hexbrain-class", action="append",
+                    help="weakness class / sink_type to pull open HexBrain narratives for (repeatable)")
+    sp.add_argument("--limit", type=int, default=6)
+    sp.add_argument("--offline", action="store_true", help="no network; return stable empty/zero shape")
+    sp.set_defaults(func=cmd_intel)
 
     sp = sub.add_parser("langscan")
     sp.add_argument("repo", help="path to the target repo")

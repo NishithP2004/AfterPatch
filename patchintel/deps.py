@@ -74,6 +74,7 @@ class DepFinding:
     ref: str = ""
     file: str = ""
     lineno: int = 0
+    cves: list[str] = field(default_factory=list)
 
 
 # ---------------- normalization ----------------
@@ -284,6 +285,9 @@ def osv_batch(pkgs: list[Package], timeout: int = 25, enrich_cap: int = 40) -> l
         for v in vulns:
             vid = v.get("id", "")
             sev, fixed, summary = "medium", "", ""
+            cves: list[str] = []
+            if vid.upper().startswith("CVE-"):
+                cves = [vid.upper()]
             if enriched < enrich_cap:
                 det = _osv_detail(vid, timeout=timeout)
                 enriched += 1
@@ -291,9 +295,10 @@ def osv_batch(pkgs: list[Package], timeout: int = 25, enrich_cap: int = 40) -> l
                     sev = det[0] or sev
                     fixed = det[1]
                     summary = det[2]
+                    cves = sorted(set(cves) | set(det[3]))
             findings.append(DepFinding(
                 "vuln", sev, f"{pname}=={pver}",
-                f"{summary or vid}" + (f" (fixed in {fixed})" if fixed else ""), ref=vid))
+                f"{summary or vid}" + (f" (fixed in {fixed})" if fixed else ""), ref=vid, cves=cves))
     return findings
 
 
@@ -318,7 +323,8 @@ def _osv_detail(vuln_id: str, timeout: int = 20):
             for ev in rng.get("events", []) or []:
                 if ev.get("fixed"):
                     fixed = ev["fixed"]
-    return (sev or "medium", fixed, (d.get("summary") or "")[:160])
+    cves = sorted({a.upper() for a in d.get("aliases", []) or [] if a.upper().startswith("CVE-")})
+    return (sev or "medium", fixed, (d.get("summary") or "")[:160], cves)
 
 
 def _cvss_band(score: str) -> str:
@@ -522,10 +528,18 @@ def per_file_imports(root: str) -> dict[str, set[str]]:
     return out
 
 
-def crosslink_reachability(root: str, vuln_dicts: list[dict], pre_auth_files) -> list[dict]:
+def crosslink_reachability(root: str, vuln_dicts: list[dict], pre_auth_files,
+                           use_network: bool = True) -> list[dict]:
     """Enrich OSV vuln findings with which files import the vulnerable dist, flagging those
-    that are PRE-AUTH route files. A known-vulnerable dependency imported from an unauthenticated
-    request path is far more dangerous than one buried in a build script."""
+    that are PRE-AUTH route files, AND with exploit-likelihood (EPSS + CISA-KEV).
+
+    A known-vulnerable dependency imported from an unauthenticated request path is far more
+    dangerous than one buried in a build script; among those, a known-exploited (KEV) or
+    high-EPSS CVE is the one to look at first. The composite rank is:
+
+        composite = reachability_score (0/40/100)  +  exploit_priority (0-100, EPSS/KEV)
+    """
+    from . import intel
     pf = per_file_imports(root)
     dist_to_files: dict[str, set[str]] = {}
     for fpath, tops in pf.items():
@@ -533,6 +547,13 @@ def crosslink_reachability(root: str, vuln_dicts: list[dict], pre_auth_files) ->
             dist = norm(import_to_dist(t))
             dist_to_files.setdefault(dist, set()).add(fpath)
     pre_auth_files = set(pre_auth_files or [])
+
+    # gather all CVEs across findings and enrich once (batched, offline-safe)
+    all_cves: set[str] = set()
+    for v in vuln_dicts:
+        all_cves.update(c.upper() for c in (v.get("cves") or []))
+    epss_kev = intel.enrich_cves(sorted(all_cves), use_network=use_network) if all_cves else {}
+
     out = []
     for v in vuln_dicts:
         pkg = norm(v.get("package", "").split("==")[0].split(" ")[0])
@@ -544,6 +565,15 @@ def crosslink_reachability(root: str, vuln_dicts: list[dict], pre_auth_files) ->
         e["reachable_preauth"] = bool(pa)
         e["preauth_importers"] = pa[:15]
         e["reachability_score"] = 100 if pa else (40 if files else 0)
+        # exploit-likelihood: best (max) priority across this finding's CVEs
+        cves = [c.upper() for c in (v.get("cves") or [])]
+        best = max((epss_kev.get(c, {}) for c in cves),
+                   key=lambda info: intel.priority_of(info), default={})
+        e["exploit_priority"] = intel.priority_of(best)
+        e["kev"] = bool(best.get("kev"))
+        e["epss"] = best.get("epss")
+        e["epss_percentile"] = best.get("percentile")
+        e["composite_rank"] = round(e["reachability_score"] + e["exploit_priority"], 2)
         out.append(e)
-    out.sort(key=lambda d: (d["reachability_score"],), reverse=True)
+    out.sort(key=lambda d: (d["composite_rank"], d["reachability_score"]), reverse=True)
     return out
