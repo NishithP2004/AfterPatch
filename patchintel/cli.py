@@ -21,6 +21,7 @@ from . import authmodel as authmodel_mod
 from . import bugclasses as bugclasses_mod
 from . import llm as llm_mod
 from . import fuzzorch as fuzzorch_mod
+from . import orchestrator as orch_mod
 
 
 def _ref(root: str) -> str:
@@ -201,6 +202,24 @@ def cmd_patchsem(args):
     print(report_mod.to_json(out))
 
 
+def cmd_multiscan(args):
+    """Tier 3.6: scan a queue of (repo[:ref]) targets into one deduped findings DB (keyed by
+    normalized-context fingerprint; same pattern across repos collapses to one finding)."""
+    targets = []
+    for t in args.targets:
+        if ":" in t and not os.path.isdir(t):
+            repo, ref = t.rsplit(":", 1)
+            targets.append((repo, ref))
+        else:
+            targets.append((t, None))
+    print(report_mod.to_json(orch_mod.scan_many(targets, db_path=args.db)))
+
+
+def cmd_monitor(args):
+    """Tier 3.6: diff-over-time monitor - surface only NEW sinks / REMOVED guards between two refs."""
+    print(report_mod.to_json(orch_mod.diff_over_time(args.repo, args.old_ref, args.new_ref)))
+
+
 def cmd_fuzzorch(args):
     """Tier 2.5: auto-generate coverage-guided harnesses + seed corpora + grammar dicts for the
     top-N ranked pre-auth sinks, or dedup crash logs by ASan stack hash."""
@@ -349,6 +368,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--limit", type=int, default=6)
     sp.add_argument("--offline", action="store_true", help="no network; return stable empty/zero shape")
     sp.set_defaults(func=cmd_intel)
+
+    sp = sub.add_parser("multiscan")
+    sp.add_argument("targets", nargs="+", help="repos or repo:ref entries to scan into one DB")
+    sp.add_argument("--db", default=None, help="findings DB JSON path (merges across runs)")
+    sp.set_defaults(func=cmd_multiscan)
+
+    sp = sub.add_parser("monitor")
+    sp.add_argument("repo", help="git repo to diff over time")
+    sp.add_argument("old_ref", help="previous ref (last scanned)")
+    sp.add_argument("new_ref", nargs="?", default="HEAD", help="new ref (default HEAD)")
+    sp.set_defaults(func=cmd_monitor)
 
     sp = sub.add_parser("fuzzorch")
     sp.add_argument("repo", nargs="?", default=".", help="target repo (for harness generation)")

@@ -302,7 +302,8 @@ def orchestrate(repo: str, out_dir: str, sink_hits: list, top_n: int = 5,
     for h in sink_hits[:top_n]:
         g = h if isinstance(h, dict) else {
             "file": getattr(h, "file", ""), "lineno": getattr(h, "lineno", 0),
-            "sink": getattr(h, "sink", ""), "cwe": getattr(h, "cwe", ""),
+            "sink": getattr(h, "sink", None) or getattr(h, "sink_type", ""),
+            "cwe": getattr(h, "cwe", ""),
         }
         fpath = os.path.join(repo, g["file"]) if not os.path.isabs(g["file"]) else g["file"]
         callable_name = _enclosing_func(fpath, int(g.get("lineno") or 0)) or "handler"
