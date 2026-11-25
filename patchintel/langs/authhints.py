@@ -22,7 +22,7 @@ _AUTH_TOKEN = re.compile(
     r"verify[_]?token|validate[_]?token|require[_]?login|login[_]?required|"
     r"check[_]?permission|has[_]?permission|require[_]?role|require[_]?perm|"
     r"bearer[_]?token|jwt[_]?(auth|middleware|verify)|"
-    r"middleware\.auth|auth\.(required|middleware|handler)|accesscontrol|"
+    r"middleware\.auth|auth[_]?(middleware|required|handler|filter|guard|check|interceptor)|accesscontrol|"
     r"isauthenticated|getauthenticateduser|reqsignedin|reqgrafanaadmin|reqeditorrole|reqorgadmin"
     r")"
 )
