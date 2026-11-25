@@ -110,6 +110,7 @@ taint path and a variant/incomplete-patch match.
 | `histsweep` | commit-history variant sweep (silent-fix / incomplete-patch / un-backported variant / reintroduced-invariant) over FULL security-fix history | `--max-commits`, `--no-github`, `--limit`, `--target` |
 | `intel` | EPSS (FIRST) + CISA-KEV exploit-likelihood for CVEs; HexBrain open-data discovery narratives per weakness class | `--cve`, `--hexbrain-class`, `--limit`, `--offline` |
 | `fuzz` | Atheris coverage-guided fuzz of the default 0-auth request path (httptools/h11/python-multipart/starlette) | `--list`, `--max-total-time`, `--runs`, `--libfuzzer-arg` |
+| `fuzz` (native) | NATIVE coverage-guided fuzzers for the pre-auth C/Rust parse surface Atheris can't reach — llhttp (libFuzzer+ASan+UBSan) and jiter (cargo-fuzz+ASan) — via `tests/fuzz/native/build_{llhttp,jiter}.sh` | see `tests/fuzz/native/README.md` |
 | `harness` | localhost dynamic-validation: pull+run an OFFICIAL image (rootless podman), benign-canary probe a route unauthenticated | `--image`, `--container-port`, `--route`, `--verb`, `--env`, `--confirm-local-only` (default-OFF) |
 | `bindiff` | Ghidra-headless function-hash BinDiff of a patched vs unpatched binary to localize a silent fix | `--old`, `--new`, `--ghidra-home`, `--out-dir`, `--limit` |
 
@@ -152,9 +153,13 @@ taint path and a variant/incomplete-patch match.
   `reachable_unauth` frontier tag over-claims on C (e.g. Fluent Bit `in_exec` is config-by-design,
   not attacker input — flagged as a known false-lead source). `guard_removed` on generic tokens is
   low-precision refactor noise. Needs full history (`git fetch --unshallow`); shallow clones yield 0.
-- **Fuzzing (`fuzz`)** instruments Python only (Atheris). `httptools`/llhttp is a **C extension**, so
-  that harness runs **blind** (no coverage) — the real memory-safety surface needs a native
-  libFuzzer/AFL++ + ASan build of llhttp; pydantic-core (Rust) needs `cargo fuzz`. Neither is wired.
+- **Fuzzing (`fuzz`)** has two layers. The in-process `fuzz` subcommand instruments Python only
+  (Atheris); `httptools`/llhttp is a C extension so that harness runs **blind**. The real native
+  surface is now covered by `tests/fuzz/native/`: **llhttp** (C HTTP parser under httptools) built
+  with `clang -fsanitize=fuzzer,address,undefined`, and **jiter 0.11.1** (Rust JSON parser under
+  pydantic-core) via `cargo fuzz` (nightly) + ASan. Both ran clean (~28M execs, 0 crashes; see
+  `findings/fuzz-native.md`). **Not fuzzed:** pydantic-core's own `validate_json` (needs embedded
+  CPython/PyO3) and the httptools Cython glue — documented gaps.
 - **Dynamic harness (`harness`)** is **default-OFF, localhost-only, benign-probe-only**. It decides
   *pre-auth reachability of an endpoint* (HTTP not in {401,403}), **never** code execution. Uses
   rootless podman (verified working on-box). See `findings/harness-usage.md`.
@@ -162,6 +167,9 @@ taint path and a variant/incomplete-patch match.
   uses a **Java** export script (Ghidra 12.x `.py` needs PyGhidra, not provisioned). Mnemonic-hash
   diffing of independently-compiled binaries has baseline add/remove churn; the same-name changed
   set is the signal. It **localizes** a fix; it does not prove reachability — manual RE/fuzzing next.
+  Re-aimed at a pre-auth DB protocol fix (Redis 7.4.2→7.4.3, CVE-2025-21605): the pipeline localized
+  the fixed pre-auth function `checkClientOutputBufferLimits`, but that CVE is a DoS, not RCE (NO-GO
+  vs the ZDC bar). See `findings/bindiff-preauth-db.md`.
 - **Exploit-likelihood (`intel`)** EPSS+KEV and HexBrain use OPEN endpoints only (no API key); they
   degrade to empty/zero offline. HexBrain keyed `/api/v1/*` tools are intentionally NOT called.
 - **OSV lookups and GitHub advisories need network**; run `--no-osv`/`--no-github` offline.
