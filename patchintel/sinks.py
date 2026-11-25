@@ -38,19 +38,25 @@ LANG_SINK_PATTERNS: dict[str, dict[str, tuple[str, int, str]]] = {
     },
     "go": {
         "os_command":   (r"\b(exec\.Command|exec\.CommandContext|os\.StartProcess|syscall\.(Exec|ForkExec))\s*\(", 100, "CWE-78"),
-        "ssti":         (r"\b(template\.(New|Must)|\.Parse|\.Execute)\s*\(", 50, "CWE-1336"),
-        "unsafe_deser": (r"\b(gob\.NewDecoder|yaml\.Unmarshal|json\.Unmarshal)\s*\(", 45, "CWE-502"),
+        # SSTI: scope strictly to the text/html template package (NOT url.Parse/flag.Parse/etc.)
+        "ssti":         (r"\btemplate\.(New|Must|Parse|ParseFiles|ParseGlob|ParseFS)\s*\(", 50, "CWE-1336"),
         "sql_raw":      (r"\b(db|tx)\.(Query|Exec|QueryRow)\s*\(\s*(fmt\.Sprintf|\"[^\"]*\+)", 45, "CWE-89"),
         "ssrf_http":    (r"\b(http\.(Get|Post|Head)|http\.NewRequest|client\.Do)\s*\(", 50, "CWE-918"),
         "path_trav":    (r"\b(os\.Open|os\.ReadFile|ioutil\.ReadFile|filepath\.Join)\s*\(", 40, "CWE-22"),
         "unsafe_ptr":   (r"\bunsafe\.Pointer\b", 35, "CWE-119"),
+        # type-safe decoders: NOT code-exec in Go. Kept as a low-severity informational class.
+        "unmarshal":    (r"\b(gob\.NewDecoder|yaml\.Unmarshal|json\.Unmarshal|json\.NewDecoder)\s*\(", 15, "CWE-502"),
     },
     "java": {
-        "os_command":   (r"\b(Runtime\.getRuntime\(\)\.exec|ProcessBuilder|Runtime\.exec)\s*\(?", 100, "CWE-78"),
-        "unsafe_deser": (r"\b(ObjectInputStream|readObject|XMLDecoder|readUnshared)\s*\(?", 90, "CWE-502"),
-        "code_eval":    (r"\b(ScriptEngine\w*\.eval|GroovyShell|Compilable|SpelExpressionParser|Expression\w*\.getValue)\s*\(?", 85, "CWE-94"),
-        "reflection":   (r"\b(Class\.forName|\.newInstance|getDeclaredMethod|getMethod)\s*\(", 60, "CWE-470"),
-        "jndi":         (r"\b(InitialContext|\.lookup|JndiTemplate|@Value\(\"\$\{jndi)\s*\(?", 80, "CWE-74"),
+        # require CALL syntax, not the bare class name (excludes the string literal "ProcessBuilder")
+        "os_command":   (r"(Runtime\.getRuntime\(\)\s*\.\s*exec\s*\(|\bnew\s+ProcessBuilder\s*\()", 100, "CWE-78"),
+        # deser SINKS only: a stream construction or a .readObject()/.readUnshared() CALL
+        # (a class's own `private void readObject(ObjectInputStream)` has no leading dot, so it is excluded)
+        "unsafe_deser": (r"(\bnew\s+\w*ObjectInputStream\s*\(|\bnew\s+XMLDecoder\s*\(|\.readObject\s*\(|\.readUnshared\s*\()", 90, "CWE-502"),
+        "code_eval":    (r"(ScriptEngine\w*\s*\.\s*eval\s*\(|\bnew\s+GroovyShell\b|SpelExpressionParser|Expression\w*\s*\.\s*getValue\s*\()", 85, "CWE-94"),
+        "reflection":   (r"(Class\.forName\s*\(|\.newInstance\s*\(|\.getDeclaredMethod\s*\(|\.getMethod\s*\()", 60, "CWE-470"),
+        # scope JNDI to a Context-typed receiver .lookup( (excludes lookupMap.get / MethodHandles.lookup)
+        "jndi":         (r"(\b\w*[Cc]ontext\s*\.\s*lookup\s*\(|\bnew\s+Initial(Dir)?Context\b|@Value\(\"\$\{jndi)", 80, "CWE-74"),
         "sql_raw":      (r"\b(Statement|createStatement|\.execute(Query|Update)?)\s*\([^)]*\+", 45, "CWE-89"),
         "ssti":         (r"\b(TemplateEngine|freemarker|velocity|Thymeleaf)\b", 50, "CWE-1336"),
         "ssrf_http":    (r"\b(HttpURLConnection|RestTemplate|WebClient|URL\s*\()", 45, "CWE-918"),
